@@ -1,0 +1,218 @@
+:root {
+  --bg-deep: #0b110d;
+  --panel-bg: rgba(14, 21, 16, 0.82);
+  --panel-border: rgba(255, 168, 76, 0.28);
+  --accent: #ff8c38;
+  --accent-hover: #ffa45c;
+  --text-main: #f3efe6;
+  --text-muted: #b6c0b2;
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, #162219 0%, #090e0a 100%);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: #101912;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+#ui-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.screen.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.card {
+  width: min(90vw, 440px);
+  padding: 2rem 2.25rem;
+  border-radius: 16px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(8px);
+  text-align: center;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+h1 {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  letter-spacing: 0.14em;
+  color: var(--text-main);
+  text-shadow: 0 0 24px rgba(255, 130, 40, 0.45);
+}
+
+h2 {
+  font-size: 1.85rem;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.subtitle {
+  margin-top: 0.45rem;
+  font-size: 0.98rem;
+  color: var(--text-muted);
+}
+
+.progress-track {
+  margin: 1.5rem auto 0.65rem;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e0531c, #ff9d3b);
+  transition: width 140ms ease;
+}
+
+.status-text {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.menu-actions {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.btn {
+  padding: 0.85rem 1.4rem;
+  border-radius: 10px;
+  border: none;
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 100ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #14100b;
+  box-shadow: 0 6px 20px rgba(255, 140, 56, 0.35);
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.hint-text {
+  margin-top: 1.25rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.hint-text span {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.hud {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  right: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  transition: opacity 200ms ease;
+}
+
+.hud.hidden {
+  opacity: 0;
+}
+
+.hud-pill {
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(12, 18, 13, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  backdrop-filter: blur(4px);
+}
+
+.hud-pill strong {
+  color: var(--accent);
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.1rem 0.38rem;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  font-family: inherit;
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}

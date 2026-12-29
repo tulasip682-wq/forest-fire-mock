@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Emberwatch — Forest Fire Survival</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" width="1280" height="720" aria-label="Forest Fire Survival Game Canvas"></canvas>
+
+    <!-- Minimal HTML HUD overlay for crisp typography & controls -->
+    <div id="ui-overlay">
+      <div id="loading-screen" class="screen active">
+        <div class="card">
+          <h1>EMBERWATCH</h1>
+          <p class="subtitle">Loading forest assets&hellip;</p>
+          <div class="progress-track">
+            <div id="loading-bar" class="progress-fill"></div>
+          </div>
+          <p id="loading-status" class="status-text">Initializing&hellip;</p>
+        </div>
+      </div>
+
+      <div id="menu-screen" class="screen">
+        <div class="card menu-card">
+          <h1>EMBERWATCH</h1>
+          <p class="subtitle">Forest Fire Survival</p>
+          <div class="menu-actions">
+            <button id="btn-start" class="btn btn-primary" type="button">Enter Forest</button>
+          </div>
+          <p class="hint-text">Move: <span>WASD / Arrows</span> &middot; Pause: <span>P / Esc</span> &middot; Debug: <span>F3</span></p>
+        </div>
+      </div>
+
+      <div id="pause-screen" class="screen">
+        <div class="card">
+          <h2>PAUSED</h2>
+          <p class="subtitle">The wind waits for no one.</p>
+          <div class="menu-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-menu" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gameover-screen" class="screen">
+        <div class="card">
+          <h2>OVERWHELMED</h2>
+          <p class="subtitle">The forest floor has turned to ash.</p>
+          <div class="menu-actions">
+            <button id="btn-restart" class="btn btn-primary" type="button">Try Again</button>
+            <button id="btn-gameover-menu" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="hud" class="hud hidden">
+        <div class="hud-pill">State: <strong id="hud-state">PLAYING</strong></div>
+        <div class="hud-pill">Press <kbd>P</kbd> to Pause &middot; <kbd>F3</kbd> Debug</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
