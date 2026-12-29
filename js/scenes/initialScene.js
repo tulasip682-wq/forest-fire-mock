@@ -1,15 +1,17 @@
 import { CONFIG, GAME_STATES } from "../config.js";
 import { Player } from "../entities/player.js";
+import { FireSystem } from "../systems/fireSystem.js";
 import { ForestEnvironment } from "../world/forestEnvironment.js";
 
 /**
  * Main single-screen forest scene.
- * Preserves Phase 1-2 features and renders the playable Phase 3 Forest Ranger.
+ * Preserves Phase 1-3 features and integrates the spreading wildfire system.
  */
 export class InitialScene {
   constructor(assets) {
     this.assets = assets;
     this.environment = new ForestEnvironment(assets);
+    this.fireSystem = new FireSystem(CONFIG.PLAY_BOUNDS);
 
     // Ambient drifting embers
     this.embers = Array.from({ length: 42 }, (_, i) => this._createEmber(i));
@@ -32,6 +34,7 @@ export class InitialScene {
 
   resetMarker() {
     this.player.spawn(CONFIG.WIDTH * 0.5, 490);
+    this.fireSystem.reset();
   }
 
   update(dt, elapsed, input, state) {
@@ -48,9 +51,10 @@ export class InitialScene {
       }
     }
 
-    // Update playable Forest Ranger when actively playing
+    // Update playable Forest Ranger & wildfire spread when actively playing
     if (state === GAME_STATES.PLAYING) {
       this.player.update(dt, input, this.environment);
+      this.fireSystem.update(dt);
     }
   }
 
@@ -58,7 +62,10 @@ export class InitialScene {
     // 1. Detailed single-screen natural background, path, far tree line, and grass tufts
     this.environment.renderBackground(ctx, elapsed);
 
-    // 2. Depth-sorted forest props (trees, bushes, rocks) + Forest Ranger
+    // 2. Scorched ground marks from the wildfire
+    this.fireSystem.renderScorchMarks(ctx);
+
+    // 3. Depth-sorted forest props (trees, bushes, rocks) + Forest Ranger
     const showPlayer =
       state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED;
     const sortedProps = this.environment.getSortedProps();
@@ -74,6 +81,11 @@ export class InitialScene {
 
     if (showPlayer && !playerDrawn) {
       this.player.render(ctx, elapsed);
+    }
+
+    // 4. Active spreading wildfire flames
+    if (showPlayer) {
+      this.fireSystem.renderFlames(ctx, elapsed);
     }
 
     // 3. Ambient ember particles
@@ -148,21 +160,22 @@ export class InitialScene {
     ctx.fillStyle = "rgba(8, 12, 9, 0.78)";
     ctx.strokeStyle = "rgba(255, 140, 56, 0.4)";
     ctx.lineWidth = 1;
-    ctx.fillRect(x, y, 290, 128);
-    ctx.strokeRect(x, y, 290, 128);
+    ctx.fillRect(x, y - 18, 290, 146);
+    ctx.strokeRect(x, y - 18, 290, 146);
 
     ctx.fillStyle = "#ffd166";
     ctx.font = '600 13px "Consolas", monospace';
     ctx.textAlign = "left";
-    ctx.fillText(`DEBUG [F3]`, x + 12, y + 22);
+    ctx.fillText(`DEBUG [F3]`, x + 12, y + 4);
 
     ctx.fillStyle = "#f3efe6";
     ctx.font = '12px "Consolas", monospace';
-    ctx.fillText(`FPS:     ${fps}`, x + 12, y + 44);
-    ctx.fillText(`State:   ${state}`, x + 12, y + 62);
-    ctx.fillText(`Pointer: ${input.pointer.x}, ${input.pointer.y}`, x + 12, y + 80);
-    ctx.fillText(`Ranger:  ${Math.round(this.player.x)}, ${Math.round(this.player.y)} (${this.player.facing})`, x + 12, y + 98);
-    ctx.fillText(`Props:   ${propCount} | Single-Screen`, x + 12, y + 116);
+    ctx.fillText(`FPS:     ${fps}`, x + 12, y + 26);
+    ctx.fillText(`State:   ${state}`, x + 12, y + 44);
+    ctx.fillText(`Pointer: ${input.pointer.x}, ${input.pointer.y}`, x + 12, y + 62);
+    ctx.fillText(`Ranger:  ${Math.round(this.player.x)}, ${Math.round(this.player.y)} (${this.player.facing})`, x + 12, y + 80);
+    ctx.fillText(`Props:   ${propCount} | Single-Screen`, x + 12, y + 98);
+    ctx.fillText(`Fire:    ${this.fireSystem.activeCount} active / ${this.fireSystem.scorchedCount} ash`, x + 12, y + 116);
     ctx.restore();
   }
 }
