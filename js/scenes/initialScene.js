@@ -31,12 +31,16 @@ export class InitialScene {
 
   loadLevel(level = 1) {
     this.level = level;
-    this.timeRemaining = level === 3 ? 75 : level === 2 ? 60 : null;
+    this.timeRemaining = level === 4 ? 48 : level === 3 ? 75 : level === 2 ? 60 : null;
     this.evacuation.configureLevel(level);
     this.fireSystem.reset(level);
     this.hazards.reset(level);
     this.environment.resetVegetation();
     this.player.spawn(CONFIG.WIDTH * 0.5, 490);
+    if (level === 4) {
+      // Level 4 challenge: limited starting health
+      this.player.health = 65;
+    }
   }
 
   _createEmber(seedOffset = 0) {
@@ -296,7 +300,9 @@ export class InitialScene {
 
     // Bottom-center objective / tutorial prompt
     const prompt =
-      this.level === 3
+      this.level === 4
+        ? "LEVEL 4 FIRESTORM: Limited health (65%) • Narrow passages • Reach EXIT fast!"
+        : this.level === 3
         ? "LEVEL 3: Adapt to shifting obstacles, falling trees & changing wind!"
         : this.level === 2
         ? "LEVEL 2: Multiple fires closing in — reach EVAC EXIT before time runs out!"

@@ -32,7 +32,65 @@ export class EvacuationSystem {
 
   configureLevel(level = 1) {
     this.level = level;
-    if (level === 3) {
+    if (level === 4) {
+      // Level 4: narrow safe passages, smaller exit, high-pressure gauntlet
+      this.protectedZones = [
+        {
+          id: "stone_refuge",
+          label: "SAFE ZONE",
+          x: 640,
+          y: 490,
+          radius: 48,
+          kind: "stone",
+        },
+        {
+          id: "creek_bend",
+          label: "WATER",
+          x: 345,
+          y: 535,
+          radius: 40,
+          kind: "water",
+        },
+      ];
+      this.exit = {
+        x: 84,
+        y: 300,
+        radius: 34,
+        label: "EXIT",
+      };
+      this.routes = [
+        {
+          id: "north",
+          name: "Narrow Ridge",
+          points: [
+            { x: 640, y: 490 },
+            { x: 565, y: 315 },
+            { x: 430, y: 385 },
+            { x: 295, y: 295 },
+            { x: 175, y: 335 },
+            { x: 84, y: 300 },
+          ],
+          blocked: false,
+        },
+        {
+          id: "south",
+          name: "Tight Creek Pass",
+          points: [
+            { x: 640, y: 490 },
+            { x: 490, y: 615 },
+            { x: 345, y: 535 },
+            { x: 225, y: 585 },
+            { x: 135, y: 420 },
+            { x: 84, y: 300 },
+          ],
+          blocked: false,
+        },
+      ];
+    } else if (level === 3) {
+      this.protectedZones = [
+        { id: "stone_refuge", label: "SAFE ZONE", x: 640, y: 490, radius: 68, kind: "stone" },
+        { id: "creek_bend", label: "WATER REFUGE", x: 345, y: 535, radius: 56, kind: "water" },
+      ];
       // Level 3: shifting exit & three dynamic changing pathways
       this.exit = {
         x: 92,

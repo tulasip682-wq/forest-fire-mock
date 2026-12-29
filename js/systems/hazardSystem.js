@@ -28,9 +28,18 @@ export class HazardSystem {
 
   reset(level = 1) {
     this.level = level;
-    this.branchInterval = level === 3 ? 2.4 : level === 2 ? 3.6 : 6.5;
+    this.branchInterval = level === 4 ? 1.8 : level === 3 ? 2.4 : level === 2 ? 3.6 : 6.5;
     this.smokeClouds =
-      level === 3
+      level === 4
+        ? [
+            this._createSmokeCloud(1120, 300, 125),
+            this._createSmokeCloud(960, 480, 130),
+            this._createSmokeCloud(780, 350, 118),
+            this._createSmokeCloud(640, 595, 112),
+            this._createSmokeCloud(460, 320, 108),
+            this._createSmokeCloud(320, 490, 96),
+          ]
+        : level === 3
         ? [
             this._createSmokeCloud(1100, 310, 110),
             this._createSmokeCloud(920, 500, 120),
@@ -51,14 +60,20 @@ export class HazardSystem {
           ];
     this.fallingBranches = [];
     this.barriers = [];
-    this.branchSpawnTimer = level === 3 ? 0.9 : level === 2 ? 1.2 : 1.8;
+    this.branchSpawnTimer = level === 4 ? 0.6 : level === 3 ? 0.9 : level === 2 ? 1.2 : 1.8;
     this.playerHeat = 0;
     this.heatExposure = 0;
     this.inSmoke = false;
 
-    // Level 3: shifting boulder/log obstacles that slide across forest lanes
+    // Level 3 & 4: shifting boulder/log obstacles that slide across forest lanes
     this.shiftingObstacles =
-      level === 3
+      level === 4
+        ? [
+            { x: 510, y: 340, minY: 270, maxY: 465, vy: 76, radius: 24, label: "SHIFTING LOG" },
+            { x: 350, y: 510, minY: 360, maxY: 620, vy: -70, radius: 24, label: "ROLLING ROCK" },
+            { x: 215, y: 390, minY: 280, maxY: 560, vy: 64, radius: 22, label: "SHIFTING LOG" },
+          ]
+        : level === 3
         ? [
             { x: 480, y: 340, minY: 280, maxY: 455, vy: 58, radius: 22, label: "SHIFTING LOG" },
             { x: 300, y: 510, minY: 365, maxY: 615, vy: -52, radius: 22, label: "ROLLING ROCK" },

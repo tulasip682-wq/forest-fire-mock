@@ -36,9 +36,11 @@ export class FireSystem {
 
   reset(level = 1) {
     this.level = level;
-    this.spreadInterval = level === 3 ? 1.35 : level === 2 ? 1.65 : 2.6;
+    this.spreadInterval = level === 4 ? 1.05 : level === 3 ? 1.35 : level === 2 ? 1.65 : 2.6;
     this.wind =
-      level === 3
+      level === 4
+        ? { x: -0.78, y: 0.35 }
+        : level === 3
         ? { x: -0.5, y: 0.4 }
         : level === 2
         ? { x: -0.68, y: 0.14 }
@@ -67,7 +69,16 @@ export class FireSystem {
     this.scorchedCount = 0;
     this.burningTreesCount = 0;
 
-    if (level === 3) {
+    if (level === 4) {
+      // Level 4: multiple aggressive fire fronts closing in fast
+      this.igniteCell(Math.floor(this.rows * 0.15), this.cols - 2, 1.0);
+      this.igniteCell(Math.floor(this.rows * 0.42), this.cols - 2, 1.0);
+      this.igniteCell(Math.floor(this.rows * 0.72), this.cols - 2, 1.0);
+      this.igniteCell(1, Math.floor(this.cols * 0.38), 0.95);
+      this.igniteCell(1, Math.floor(this.cols * 0.62), 0.95);
+      this.igniteCell(this.rows - 2, Math.floor(this.cols * 0.35), 0.95);
+      this.igniteCell(this.rows - 2, Math.floor(this.cols * 0.65), 0.95);
+    } else if (level === 3) {
       // Level 3: unpredictable multi-flank ignition
       this.igniteCell(Math.floor(this.rows * 0.18), this.cols - 3, 1.0);
       this.igniteCell(Math.floor(this.rows * 0.72), this.cols - 2, 0.95);
@@ -149,10 +160,11 @@ export class FireSystem {
     this.activeCount = active;
     this.scorchedCount = scorched;
 
-    // Level 3: unpredictably shift wind direction & occasionally spark a distant spot fire
-    if (this.level === 3) {
+    // Level 3 & 4: unpredictably shift wind direction & spark distant spot fires
+    if (this.level >= 3) {
+      const shiftInterval = this.level === 4 ? 3.2 : 4.5;
       this.windShiftTimer = (this.windShiftTimer || 0) + dt;
-      if (this.windShiftTimer >= 4.5) {
+      if (this.windShiftTimer >= shiftInterval) {
         this.windShiftTimer = 0;
         const angle = Math.random() * Math.PI * 2;
         this.wind = {
