@@ -115,6 +115,7 @@ export class InitialScene {
       this.hazards.renderWorldHazards(ctx, elapsed);
       this.hazards.renderWarnings(ctx, elapsed);
       this._renderSurvivalHUD(ctx);
+      this._renderLevel1Guide(ctx, elapsed);
     }
 
     // 3. Ambient ember particles
@@ -220,6 +221,58 @@ export class InitialScene {
       ctx.fillStyle = bar.label === "SMOKE" && pct > 0.7 ? "#ff6448" : bar.color;
       ctx.fillRect(x, by + 10, w * pct, 7);
     });
+    ctx.restore();
+  }
+
+  _renderLevel1Guide(ctx, elapsed) {
+    const exit = this.evacuation.exit;
+    const dist = Math.hypot(exit.x - this.player.x, exit.y - this.player.y);
+
+    // Subtle directional chevron above the ranger pointing toward the evacuation exit
+    if (dist > 140) {
+      const angle = Math.atan2(exit.y - this.player.y, exit.x - this.player.x);
+      const ax = this.player.x + Math.cos(angle) * 42;
+      const ay = this.player.y - 24 + Math.sin(angle) * 32;
+      const pulse = 0.7 + Math.sin(elapsed * 5) * 0.3;
+
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(angle);
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = "#5ce098";
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(-6, -6);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-6, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Bottom-center Level 1 objective / tutorial prompt
+    const prompt =
+      !this.player.isMoving && Math.hypot(this.player.x - 640, this.player.y - 490) < 12
+        ? "LEVEL 1: Move with WASD / Arrows  •  Hold Shift to Sprint"
+        : "Follow the green safe path to EVAC EXIT  •  Avoid red heat & smoke";
+
+    ctx.save();
+    ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
+    const textW = ctx.measureText(prompt).width;
+    const bx = (CONFIG.WIDTH - textW) * 0.5 - 16;
+    const by = CONFIG.HEIGHT - 44;
+
+    ctx.fillStyle = "rgba(10, 16, 12, 0.74)";
+    ctx.strokeStyle = "rgba(92, 224, 152, 0.38)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, textW + 32, 30, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#eafff2";
+    ctx.textAlign = "center";
+    ctx.fillText(prompt, CONFIG.WIDTH * 0.5, by + 19);
     ctx.restore();
   }
 

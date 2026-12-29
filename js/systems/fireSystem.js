@@ -20,13 +20,13 @@ export class FireSystem {
     this.rows = Math.ceil((bounds.bottom - bounds.top) / cellSize);
 
     // Subtle breeze blowing from the eastern wildfire edge toward the clearing
-    this.wind = { x: -0.6, y: 0.1 };
+    this.wind = { x: -0.4, y: 0.08 };
 
     this.cells = [];
     this.smokeParticles = [];
     this.smokeSpawnTimer = 0;
     this.spreadTimer = 0;
-    this.spreadInterval = 1.65; // Seconds between spread ticks
+    this.spreadInterval = 2.6; // Level 1: slow, readable wildfire spread
     this.activeCount = 0;
     this.scorchedCount = 0;
     this.burningTreesCount = 0;

@@ -17,7 +17,7 @@ export class HazardSystem {
     this.barriers = [];
 
     this.branchSpawnTimer = 0;
-    this.branchInterval = 4.2;
+    this.branchInterval = 6.5; // Level 1: fewer, more predictable falling branches
 
     this.playerHeat = 0; // 0..1 instantaneous danger level
     this.heatExposure = 0; // 0..100 accumulated heat (100 => GAME_OVER)
