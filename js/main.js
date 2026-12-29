@@ -1,8 +1,11 @@
 import { CONFIG, GAME_STATES } from "./config.js";
 import {
   AssetManager,
+  createBushSprite,
   createEmberSprite,
+  createGrassTuftSprite,
   createPineTreeSprite,
+  createRockSprite,
 } from "./engine/assets.js";
 import { GameLoop } from "./engine/gameLoop.js";
 import { InputManager } from "./engine/input.js";
@@ -111,6 +114,9 @@ async function bootstrap() {
         pineFar: () => createPineTreeSprite("#132016", "#1d2f1e"),
         pineMid: () => createPineTreeSprite("#17281a", "#263b22"),
         pineNear: () => createPineTreeSprite("#0d1810", "#1f2e1a"),
+        bush: () => createBushSprite(),
+        rock: () => createRockSprite(),
+        grassTuft: () => createGrassTuftSprite(),
         ember: () => createEmberSprite(),
       },
       // Add external images/audio here in later phases:

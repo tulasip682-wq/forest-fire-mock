@@ -145,3 +145,119 @@ export function createEmberSprite() {
 
   return canvas;
 }
+
+/**
+ * Helper to create a layered forest bush sprite.
+ */
+export function createBushSprite(darkColor = "#16301b", lightColor = "#284d2a") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 76;
+  canvas.height = 52;
+  const ctx = canvas.getContext("2d");
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(38, 44, 30, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Base leafy blobs
+  const blobs = [
+    { x: 20, y: 31, r: 14, color: darkColor },
+    { x: 54, y: 31, r: 14, color: darkColor },
+    { x: 37, y: 24, r: 18, color: darkColor },
+    { x: 27, y: 24, r: 12, color: lightColor },
+    { x: 46, y: 22, r: 13, color: lightColor },
+    { x: 38, y: 18, r: 10, color: "#335e33" },
+  ];
+
+  for (const b of blobs) {
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return canvas;
+}
+
+/**
+ * Helper to create a faceted forest rock sprite.
+ */
+export function createRockSprite() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 68;
+  canvas.height = 48;
+  const ctx = canvas.getContext("2d");
+
+  // Shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+  ctx.beginPath();
+  ctx.ellipse(34, 40, 26, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Main rock body
+  ctx.fillStyle = "#484d4b";
+  ctx.beginPath();
+  ctx.moveTo(10, 38);
+  ctx.lineTo(14, 18);
+  ctx.lineTo(31, 9);
+  ctx.lineTo(52, 16);
+  ctx.lineTo(59, 36);
+  ctx.lineTo(44, 42);
+  ctx.closePath();
+  ctx.fill();
+
+  // Highlight facet (warmed slightly by distant horizon fire)
+  ctx.fillStyle = "#6c726f";
+  ctx.beginPath();
+  ctx.moveTo(31, 9);
+  ctx.lineTo(52, 16);
+  ctx.lineTo(44, 28);
+  ctx.lineTo(28, 22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dark left facet
+  ctx.fillStyle = "#343836";
+  ctx.beginPath();
+  ctx.moveTo(10, 38);
+  ctx.lineTo(14, 18);
+  ctx.lineTo(28, 22);
+  ctx.lineTo(24, 40);
+  ctx.closePath();
+  ctx.fill();
+
+  return canvas;
+}
+
+/**
+ * Helper to create a small grass tuft sprite.
+ */
+export function createGrassTuftSprite() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 28;
+  canvas.height = 24;
+  const ctx = canvas.getContext("2d");
+
+  const blades = [
+    { x: 14, h: 18, lean: -6, color: "#2b4d27" },
+    { x: 14, h: 20, lean: -1, color: "#3b6533" },
+    { x: 14, h: 17, lean: 5, color: "#2f532a" },
+    { x: 10, h: 13, lean: -4, color: "#234020" },
+    { x: 18, h: 13, lean: 4, color: "#32582c" },
+  ];
+
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = "round";
+
+  for (const blade of blades) {
+    ctx.strokeStyle = blade.color;
+    ctx.beginPath();
+    ctx.moveTo(blade.x, 22);
+    ctx.quadraticCurveTo(blade.x + blade.lean * 0.5, 22 - blade.h * 0.6, blade.x + blade.lean, 22 - blade.h);
+    ctx.stroke();
+  }
+
+  return canvas;
+}

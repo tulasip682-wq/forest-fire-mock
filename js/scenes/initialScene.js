@@ -1,58 +1,25 @@
 import { CONFIG, GAME_STATES } from "../config.js";
+import { ForestEnvironment } from "../world/forestEnvironment.js";
 
 /**
- * Initial atmospheric forest scene rendered on the canvas.
- * Validates asset rendering, game loop delta timing, input handling, and state transitions.
+ * Main single-screen forest scene.
+ * Preserves Phase 1 loop/input/state/debug features and renders the Phase 2 ForestEnvironment.
  */
 export class InitialScene {
   constructor(assets) {
     this.assets = assets;
-
-    // Static layered forest layout (far -> mid -> near)
-    this.trees = this._generateTreeLayers();
+    this.environment = new ForestEnvironment(assets);
 
     // Ambient drifting embers
     this.embers = Array.from({ length: 42 }, (_, i) => this._createEmber(i));
 
-    // Simple controllable marker in PLAYING state to verify input handling
+    // Simple controllable marker in PLAYING state to verify input & screen boundaries
     this.marker = {
       x: CONFIG.WIDTH * 0.5,
-      y: CONFIG.HEIGHT * 0.72,
+      y: 490,
       speed: 260,
       radius: 14,
     };
-  }
-
-  _generateTreeLayers() {
-    const layers = [
-      { spriteKey: "pineFar", count: 16, yBase: 410, scaleMin: 0.7, scaleMax: 0.95 },
-      { spriteKey: "pineMid", count: 14, yBase: 470, scaleMin: 0.95, scaleMax: 1.2 },
-      { spriteKey: "pineNear", count: 10, yBase: 560, scaleMin: 1.25, scaleMax: 1.65 },
-    ];
-
-    const trees = [];
-    let seed = 1337;
-    const rand = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-
-    for (const layer of layers) {
-      for (let i = 0; i < layer.count; i += 1) {
-        const spacing = CONFIG.WIDTH / layer.count;
-        const x = i * spacing + (rand() - 0.5) * spacing * 0.8;
-        const scale = layer.scaleMin + rand() * (layer.scaleMax - layer.scaleMin);
-        const y = layer.yBase + (rand() - 0.5) * 38;
-        trees.push({
-          spriteKey: layer.spriteKey,
-          x,
-          y,
-          scale,
-        });
-      }
-    }
-
-    return trees;
   }
 
   _createEmber(seedOffset = 0) {
@@ -69,7 +36,7 @@ export class InitialScene {
 
   resetMarker() {
     this.marker.x = CONFIG.WIDTH * 0.5;
-    this.marker.y = CONFIG.HEIGHT * 0.72;
+    this.marker.y = 490;
   }
 
   update(dt, elapsed, input, state) {
@@ -86,79 +53,41 @@ export class InitialScene {
       }
     }
 
-    // Move the scout marker when actively playing
+    // Move the scout marker when actively playing, clamped to screen boundaries
     if (state === GAME_STATES.PLAYING) {
       const move = input.getMovementVector();
-      this.marker.x += move.x * this.marker.speed * dt;
-      this.marker.y += move.y * this.marker.speed * dt;
+      const nextX = this.marker.x + move.x * this.marker.speed * dt;
+      const nextY = this.marker.y + move.y * this.marker.speed * dt;
 
-      // Clamp inside the lower playable forest clearing
-      const pad = this.marker.radius + 16;
-      this.marker.x = Math.max(pad, Math.min(CONFIG.WIDTH - pad, this.marker.x));
-      this.marker.y = Math.max(CONFIG.HEIGHT * 0.52, Math.min(CONFIG.HEIGHT - pad, this.marker.y));
+      const clamped = this.environment.clampToBounds(nextX, nextY, this.marker.radius);
+      this.marker.x = clamped.x;
+      this.marker.y = clamped.y;
     }
   }
 
   render(ctx, elapsed, { state, fps, input, showDebug }) {
-    const w = CONFIG.WIDTH;
-    const h = CONFIG.HEIGHT;
-    const p = CONFIG.PALETTE;
+    // 1. Detailed single-screen natural background, path, far tree line, and grass tufts
+    this.environment.renderBackground(ctx, elapsed);
 
-    // 1. Sky gradient with subtle distant wildfire glow on the horizon
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
-    skyGrad.addColorStop(0, p.skyTop);
-    skyGrad.addColorStop(0.58, p.skyMid);
-    skyGrad.addColorStop(1, p.skyHorizon);
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, h);
+    // 2. Depth-sorted forest props (trees, bushes, rocks) + scout marker
+    const showMarker =
+      state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED;
+    const sortedProps = this.environment.getSortedProps();
+    let markerDrawn = false;
 
-    // 2. Pulsing horizon fire glow
-    const pulse = 0.9 + Math.sin(elapsed * 2.1) * 0.1;
-    const glowGrad = ctx.createRadialGradient(
-      w * 0.78,
-      h * 0.52,
-      20,
-      w * 0.78,
-      h * 0.52,
-      460 * pulse
-    );
-    glowGrad.addColorStop(0, "rgba(255, 130, 42, 0.36)");
-    glowGrad.addColorStop(0.45, "rgba(210, 74, 24, 0.16)");
-    glowGrad.addColorStop(1, "rgba(210, 74, 24, 0)");
-    ctx.fillStyle = glowGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    // 3. Soft drifting smoke band
-    ctx.fillStyle = p.smoke;
-    for (let i = 0; i < 4; i += 1) {
-      const drift = ((elapsed * (16 + i * 5) + i * 320) % (w + 420)) - 210;
-      ctx.beginPath();
-      ctx.ellipse(w - drift, h * (0.28 + i * 0.06), 210, 48, 0, 0, Math.PI * 2);
-      ctx.fill();
+    for (const prop of sortedProps) {
+      if (showMarker && !markerDrawn && this.marker.y < prop.y) {
+        this._renderMarker(ctx, elapsed);
+        markerDrawn = true;
+      }
+      this.environment.renderProp(ctx, prop);
     }
 
-    // 4. Forest floor gradient
-    const groundGrad = ctx.createLinearGradient(0, h * 0.5, 0, h);
-    groundGrad.addColorStop(0, p.groundBase);
-    groundGrad.addColorStop(1, "#121b12");
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, h * 0.5, w, h * 0.5);
-
-    // 5. Layered pine tree silhouettes from cached procedural sprites
-    for (const tree of this.trees) {
-      const sprite = this.assets.getSprite(tree.spriteKey);
-      if (!sprite) continue;
-      const drawW = sprite.width * tree.scale;
-      const drawH = sprite.height * tree.scale;
-      ctx.drawImage(sprite, tree.x - drawW / 2, tree.y - drawH, drawW, drawH);
-    }
-
-    // 6. Controllable ranger placeholder marker in PLAYING / PAUSED states
-    if (state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED) {
+    if (showMarker && !markerDrawn) {
       this._renderMarker(ctx, elapsed);
     }
 
-    // 7. Ambient ember particles
+    // 3. Ambient ember particles
     const emberSprite = this.assets.getSprite("ember");
     if (emberSprite) {
       for (const ember of this.embers) {
@@ -175,9 +104,15 @@ export class InitialScene {
       }
     }
 
-    // 8. Optional debug overlay (toggle with F3)
+    // 4. Optional debug overlay & screen boundary guide (toggle with F3)
     if (showDebug) {
-      this._renderDebugOverlay(ctx, { fps, state, input });
+      this.environment.renderBoundsDebug(ctx);
+      this._renderDebugOverlay(ctx, {
+        fps,
+        state,
+        input,
+        propCount: sortedProps.length,
+      });
     }
   }
 
@@ -213,19 +148,19 @@ export class InitialScene {
     ctx.fillStyle = "rgba(243, 239, 230, 0.85)";
     ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = "center";
-    ctx.fillText("Scout (Phase 1 Test)", x, y - radius - 12);
+    ctx.fillText("Scout (Phase 2 Test)", x, y - radius - 12);
   }
 
-  _renderDebugOverlay(ctx, { fps, state, input }) {
+  _renderDebugOverlay(ctx, { fps, state, input, propCount }) {
     const x = 16;
-    const y = CONFIG.HEIGHT - 126;
+    const y = CONFIG.HEIGHT - 144;
 
     ctx.save();
     ctx.fillStyle = "rgba(8, 12, 9, 0.78)";
     ctx.strokeStyle = "rgba(255, 140, 56, 0.4)";
     ctx.lineWidth = 1;
-    ctx.fillRect(x, y, 280, 110);
-    ctx.strokeRect(x, y, 280, 110);
+    ctx.fillRect(x, y, 290, 128);
+    ctx.strokeRect(x, y, 290, 128);
 
     ctx.fillStyle = "#ffd166";
     ctx.font = '600 13px "Consolas", monospace';
@@ -238,6 +173,7 @@ export class InitialScene {
     ctx.fillText(`State:   ${state}`, x + 12, y + 62);
     ctx.fillText(`Pointer: ${input.pointer.x}, ${input.pointer.y}`, x + 12, y + 80);
     ctx.fillText(`Marker:  ${Math.round(this.marker.x)}, ${Math.round(this.marker.y)}`, x + 12, y + 98);
+    ctx.fillText(`Props:   ${propCount} | Single-Screen`, x + 12, y + 116);
     ctx.restore();
   }
 }
