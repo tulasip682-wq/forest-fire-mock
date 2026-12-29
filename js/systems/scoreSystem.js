@@ -20,30 +20,38 @@ export class ScoreSystem {
     this.suppliesCollected = 0;
     this.waterCollected = 0;
     this.equipmentCollected = 0;
+    this.wildlifeRescued = 0;
+    this.hiddenFound = 0;
     this.shelterTimer = 0;
     this.elapsedTime = 0;
     this.liveScore = 0;
     this.lastReport = null;
 
-    // Strategically placed resources, water supplies, shelters, and emergency equipment
+    // Strategically placed resources, water supplies, shelters, emergency equipment,
+    // plus optional wildlife rescue points and hidden supply caches.
     const layout = [
       { type: "resource", label: "RESOURCE", x: 510, y: 385, collected: false },
       { type: "supply", label: "SUPPLY", x: 430, y: 555, collected: false },
       { type: "water", label: "WATER", x: 555, y: 515, collected: false },
       { type: "resource", label: "RESOURCE", x: 265, y: 375, collected: false },
+      { type: "wildlife", label: "WILDLIFE", x: 350, y: 320, collected: false },
+      { type: "hidden", label: "HIDDEN", x: 585, y: 635, collected: false },
     ];
 
     if (level >= 2) {
       layout.push({ type: "shelter", label: "SHELTER", x: 390, y: 425, collected: false });
       layout.push({ type: "equipment", label: "EQUIP", x: 345, y: 515, collected: false });
+      layout.push({ type: "wildlife", label: "WILDLIFE", x: 455, y: 625, collected: false });
     }
     if (level >= 3) {
       layout.push({ type: "resource", label: "RESOURCE", x: 215, y: 565, collected: false });
       layout.push({ type: "water", label: "WATER", x: 300, y: 335, collected: false });
+      layout.push({ type: "hidden", label: "HIDDEN", x: 180, y: 295, collected: false });
     }
     if (level >= 4) {
       layout.push({ type: "shelter", label: "SHELTER", x: 255, y: 455, collected: false });
       layout.push({ type: "equipment", label: "EQUIP", x: 490, y: 605, collected: false });
+      layout.push({ type: "wildlife", label: "WILDLIFE", x: 175, y: 525, collected: false });
     }
 
     this.items = layout;
@@ -87,6 +95,14 @@ export class ScoreSystem {
           if (hazardSystem) {
             hazardSystem.heatExposure = Math.max(0, hazardSystem.heatExposure - 40);
           }
+        } else if (item.type === "wildlife") {
+          this.wildlifeRescued += 1;
+          this.liveScore += 350;
+        } else if (item.type === "hidden") {
+          this.hiddenFound += 1;
+          this.liveScore += 300;
+          player.health = Math.min(player.maxHealth, player.health + 20);
+          player.stamina = Math.min(player.maxStamina, player.stamina + 25);
         }
       }
     }
@@ -105,7 +121,12 @@ export class ScoreSystem {
     const healthPoints = Math.round(Math.max(0, health) * 10);
     const evacuationBonus = survived ? 500 : 0;
     const resourcePoints = this.resourcesRescued * 250;
-    const supplyPoints = this.suppliesCollected * 150;
+    const supplyPoints =
+      this.suppliesCollected * 150 +
+      this.waterCollected * 120 +
+      this.equipmentCollected * 200 +
+      this.wildlifeRescued * 350 +
+      this.hiddenFound * 300;
 
     let efficiencyBonus = 0;
     if (survived) {
@@ -155,6 +176,8 @@ export class ScoreSystem {
         water: { glow: "rgba(64, 212, 255, 0.6)", bg: "#0e5a70", border: "#6be4ff", glyph: "W" },
         shelter: { glow: "rgba(255, 209, 102, 0.58)", bg: "#664a17", border: "#ffd166", glyph: "S" },
         equipment: { glow: "rgba(255, 148, 72, 0.58)", bg: "#6b3216", border: "#ff9b52", glyph: "E" },
+        wildlife: { glow: "rgba(116, 240, 198, 0.62)", bg: "#175e56", border: "#74f0c6", glyph: "F" },
+        hidden: { glow: "rgba(198, 160, 255, 0.38)", bg: "#3b2c59", border: "#c6a0ff", glyph: "?" },
       };
       const st = styleMap[item.type] || styleMap.resource;
 
