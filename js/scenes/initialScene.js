@@ -2,23 +2,21 @@ import { CONFIG, GAME_STATES } from "../config.js";
 import { Player } from "../entities/player.js";
 import { EvacuationSystem } from "../systems/evacuationSystem.js";
 import { FireSystem } from "../systems/fireSystem.js";
+import { HazardSystem } from "../systems/hazardSystem.js";
 import { ForestEnvironment } from "../world/forestEnvironment.js";
 
 /**
  * Main single-screen forest scene.
- * Preserves Phase 1-5 features and adds protected safe zones, dynamic safe routes,
- * inaccessible burning areas, and the evacuation exit.
+ * Integrates forest environment, ranger, wildfire spread, evacuation routes, and hazards.
  */
 export class InitialScene {
   constructor(assets) {
     this.assets = assets;
     this.environment = new ForestEnvironment(assets);
     this.evacuation = new EvacuationSystem();
-    this.fireSystem = new FireSystem(
-      CONFIG.PLAY_BOUNDS,
-      44,
-      (x, y) => this.evacuation.isProtected(x, y)
-    );
+    const isProtected = (x, y) => this.evacuation.isProtected(x, y);
+    this.fireSystem = new FireSystem(CONFIG.PLAY_BOUNDS, 44, isProtected);
+    this.hazards = new HazardSystem(CONFIG.PLAY_BOUNDS, isProtected);
 
     // Ambient drifting embers
     this.embers = Array.from({ length: 42 }, (_, i) => this._createEmber(i));
@@ -42,6 +40,7 @@ export class InitialScene {
   resetMarker() {
     this.player.spawn(CONFIG.WIDTH * 0.5, 490);
     this.fireSystem.reset();
+    this.hazards.reset();
     this.environment.resetVegetation();
   }
 
@@ -59,13 +58,17 @@ export class InitialScene {
       }
     }
 
-    // Update playable Forest Ranger, wildfire spread, burning vegetation & safe routes
+    // Update playable Forest Ranger, wildfire spread, burning vegetation, hazards & safe routes
     if (state === GAME_STATES.PLAYING) {
-      this.player.update(dt, input, this.environment, this.fireSystem);
+      this.player.update(dt, input, this.environment, this.fireSystem, this.hazards);
       this.fireSystem.update(dt);
       this.fireSystem.updateVegetation(dt, this.environment.props);
+      const overwhelmed = this.hazards.update(dt, this.player, this.fireSystem);
       this.evacuation.update(this.fireSystem);
 
+      if (overwhelmed) {
+        return GAME_STATES.GAME_OVER;
+      }
       if (this.evacuation.hasReachedExit(this.player.x, this.player.y, this.player.radius)) {
         return GAME_STATES.VICTORY;
       }
@@ -103,10 +106,12 @@ export class InitialScene {
       this.player.render(ctx, elapsed);
     }
 
-    // 4. Active spreading wildfire flames & rising smoke plumes
+    // 4. Active spreading wildfire flames, smoke plumes, falling branches & barriers
     if (showPlayer) {
       this.fireSystem.renderFlames(ctx, elapsed);
       this.fireSystem.renderSmoke(ctx);
+      this.hazards.renderWorldHazards(ctx, elapsed);
+      this.hazards.renderWarnings(ctx, elapsed);
     }
 
     // 3. Ambient ember particles

@@ -30,7 +30,7 @@ export class Player {
     this.animTime = 0;
   }
 
-  update(dt, input, environment, fireSystem = null) {
+  update(dt, input, environment, fireSystem = null, hazardSystem = null) {
     const move = input.getMovementVector();
     this.isMoving = move.x !== 0 || move.y !== 0;
 
@@ -42,20 +42,24 @@ export class Player {
         this.facing = move.y > 0 ? "down" : "up";
       }
 
-      const nextX = this.x + move.x * this.speed * dt;
-      const nextY = this.y + move.y * this.speed * dt;
+      const speedMult = hazardSystem ? hazardSystem.getSpeedMultiplier() : 1;
+      const nextX = this.x + move.x * this.speed * speedMult * dt;
+      const nextY = this.y + move.y * this.speed * speedMult * dt;
       const clamped = environment.clampToBounds(nextX, nextY, this.radius);
 
-      // Block entry into actively burning cells so flames are inaccessible
-      const isBlockedByFire = (tx, ty) =>
-        fireSystem ? fireSystem.getHeatAt(tx, ty) > 0.35 : false;
+      // Block entry into actively burning cells and temporary fire barriers
+      const isBlocked = (tx, ty) => {
+        if (fireSystem && fireSystem.getHeatAt(tx, ty) > 0.35) return true;
+        if (hazardSystem && hazardSystem.isBlockedByBarrier(tx, ty, this.radius)) return true;
+        return false;
+      };
 
-      if (!isBlockedByFire(clamped.x, clamped.y)) {
+      if (!isBlocked(clamped.x, clamped.y)) {
         this.x = clamped.x;
         this.y = clamped.y;
-      } else if (!isBlockedByFire(clamped.x, this.y)) {
+      } else if (!isBlocked(clamped.x, this.y)) {
         this.x = clamped.x;
-      } else if (!isBlockedByFire(this.x, clamped.y)) {
+      } else if (!isBlocked(this.x, clamped.y)) {
         this.y = clamped.y;
       }
     }

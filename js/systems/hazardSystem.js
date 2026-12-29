@@ -1,0 +1,338 @@
+import { CONFIG } from "../config.js";
+
+/**
+ * Manages secondary wildfire hazards:
+ * - Spreading low-lying smoke clouds (slow movement & reduce visibility)
+ * - Falling burning branches with ground telegraph warnings
+ * - Temporary fire barriers created by fallen branches
+ * - Heat exposure meter with visual danger warnings
+ */
+export class HazardSystem {
+  constructor(bounds = CONFIG.PLAY_BOUNDS, isProtectedFn = () => false) {
+    this.bounds = bounds;
+    this.isProtectedFn = isProtectedFn;
+
+    this.smokeClouds = [];
+    this.fallingBranches = [];
+    this.barriers = [];
+
+    this.branchSpawnTimer = 0;
+    this.branchInterval = 4.2;
+
+    this.playerHeat = 0; // 0..1 instantaneous danger level
+    this.heatExposure = 0; // 0..100 accumulated heat (100 => GAME_OVER)
+    this.inSmoke = false;
+
+    this.reset();
+  }
+
+  reset() {
+    this.smokeClouds = [
+      this._createSmokeCloud(1080, 340, 95),
+      this._createSmokeCloud(980, 520, 110),
+    ];
+    this.fallingBranches = [];
+    this.barriers = [];
+    this.branchSpawnTimer = 1.8;
+    this.playerHeat = 0;
+    this.heatExposure = 0;
+    this.inSmoke = false;
+  }
+
+  _createSmokeCloud(x, y, radius) {
+    return {
+      x,
+      y,
+      radius,
+      maxRadius: radius + 45,
+      vx: -18 - Math.random() * 14,
+      vy: (Math.random() - 0.5) * 6,
+      alpha: 0.22,
+    };
+  }
+
+  /**
+   * Returns true if (x, y) is blocked by a temporary fire barrier.
+   */
+  isBlockedByBarrier(x, y, radius = 14) {
+    for (const b of this.barriers) {
+      if (Math.hypot(x - b.x, y - b.y) < b.radius + radius) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Returns movement speed multiplier (slows slightly in thick smoke).
+   */
+  getSpeedMultiplier() {
+    return this.inSmoke ? 0.74 : 1.0;
+  }
+
+  update(dt, player, fireSystem) {
+    // 1. Update spreading smoke clouds
+    for (const cloud of this.smokeClouds) {
+      cloud.x += cloud.vx * dt;
+      cloud.y += cloud.vy * dt;
+      if (cloud.radius < cloud.maxRadius) {
+        cloud.radius += dt * 2.4;
+      }
+      if (cloud.x < this.bounds.left - cloud.radius) {
+        cloud.x = this.bounds.right + cloud.radius * 0.6;
+        cloud.y = this.bounds.top + 60 + Math.random() * (this.bounds.bottom - this.bounds.top - 120);
+        cloud.radius = 75 + Math.random() * 30;
+      }
+    }
+
+    // 2. Spawn falling burning branches periodically outside protected zones
+    this.branchSpawnTimer -= dt;
+    if (this.branchSpawnTimer <= 0 && this.fallingBranches.length < 3) {
+      this.branchSpawnTimer = this.branchInterval + Math.random() * 2.5;
+      this._spawnFallingBranch();
+    }
+
+    // 3. Update falling branches & convert impacts into temporary fire barriers
+    for (let i = this.fallingBranches.length - 1; i >= 0; i -= 1) {
+      const br = this.fallingBranches[i];
+      br.timer += dt;
+      if (br.timer >= br.fallDuration) {
+        this.barriers.push({
+          x: br.targetX,
+          y: br.targetY,
+          radius: 26,
+          life: 0,
+          maxLife: 11 + Math.random() * 4,
+          seed: Math.random() * Math.PI * 2,
+        });
+        fireSystem.igniteAt(br.targetX, br.targetY, 0.75);
+        this.fallingBranches.splice(i, 1);
+      }
+    }
+
+    // 4. Update temporary fire barriers
+    for (let i = this.barriers.length - 1; i >= 0; i -= 1) {
+      const b = this.barriers[i];
+      b.life += dt;
+      if (b.life >= b.maxLife) {
+        this.barriers.splice(i, 1);
+      }
+    }
+
+    // 5. Evaluate player proximity to heat zones & smoke clouds
+    this.inSmoke = this.smokeClouds.some(
+      (c) => Math.hypot(player.x - c.x, player.y - c.y) < c.radius * 0.85
+    );
+
+    let maxHeat = fireSystem.getHeatAt(player.x, player.y);
+
+    // Check nearby fire cells around the player for proximity warning
+    const sampleOffsets = [
+      [48, 0],
+      [-48, 0],
+      [0, 48],
+      [0, -48],
+    ];
+    for (const [ox, oy] of sampleOffsets) {
+      const h = fireSystem.getHeatAt(player.x + ox, player.y + oy) * 0.65;
+      if (h > maxHeat) maxHeat = h;
+    }
+
+    for (const b of this.barriers) {
+      const dist = Math.hypot(player.x - b.x, player.y - b.y);
+      if (dist < 85) {
+        const h = (1 - dist / 85) * 0.9;
+        if (h > maxHeat) maxHeat = h;
+      }
+    }
+
+    // Protected zones cool the player down rapidly
+    if (this.isProtectedFn(player.x, player.y)) {
+      this.playerHeat = Math.max(0, this.playerHeat - dt * 2.5);
+      this.heatExposure = Math.max(0, this.heatExposure - dt * 22);
+      return false;
+    }
+
+    this.playerHeat = maxHeat;
+    if (maxHeat > 0.35) {
+      this.heatExposure = Math.min(100, this.heatExposure + maxHeat * dt * 24);
+    } else if (this.inSmoke) {
+      this.heatExposure = Math.min(100, this.heatExposure + dt * 5);
+    } else {
+      this.heatExposure = Math.max(0, this.heatExposure - dt * 10);
+    }
+
+    return this.heatExposure >= 100;
+  }
+
+  _spawnFallingBranch() {
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const tx = this.bounds.left + 120 + Math.random() * (this.bounds.right - this.bounds.left - 240);
+      const ty = this.bounds.top + 60 + Math.random() * (this.bounds.bottom - this.bounds.top - 120);
+      if (!this.isProtectedFn(tx, ty)) {
+        this.fallingBranches.push({
+          targetX: tx,
+          targetY: ty,
+          timer: 0,
+          fallDuration: 1.55,
+        });
+        return;
+      }
+    }
+  }
+
+  renderWorldHazards(ctx, elapsed) {
+    ctx.save();
+
+    // 1. Temporary fire barriers (burning fallen log walls)
+    for (const b of this.barriers) {
+      const fade = b.life > b.maxLife - 2 ? (b.maxLife - b.life) / 2 : 1;
+      ctx.globalAlpha = fade;
+
+      // Ground heat ring
+      const glow = ctx.createRadialGradient(b.x, b.y, 4, b.x, b.y, b.radius * 2);
+      glow.addColorStop(0, "rgba(255, 118, 28, 0.42)");
+      glow.addColorStop(1, "rgba(255, 60, 10, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius * 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Charred fallen log bar
+      ctx.fillStyle = "#2b1911";
+      ctx.beginPath();
+      ctx.roundRect(b.x - 24, b.y - 7, 48, 14, 5);
+      ctx.fill();
+
+      // Flickering flame ridge
+      const flick = Math.sin(elapsed * 12 + b.seed) * 4;
+      ctx.fillStyle = "#ff6a1a";
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y - 10 + flick * 0.3, 20, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y - 8, 11, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+
+    // 2. Falling burning branches with warning telegraph rings
+    for (const br of this.fallingBranches) {
+      const t = br.timer / br.fallDuration;
+      const pulse = 0.75 + Math.sin(elapsed * 18) * 0.25;
+
+      // Target warning ring on ground
+      ctx.strokeStyle = `rgba(255, 92, 36, ${0.4 + 0.55 * t})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(br.targetX, br.targetY, 28 * (1 - t * 0.35), 18 * (1 - t * 0.35), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Warning "!" marker
+      ctx.fillStyle = `rgba(255, 220, 110, ${pulse})`;
+      ctx.font = '700 15px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("!", br.targetX, br.targetY + 5);
+
+      // Falling flaming branch streaking from sky
+      const fallY = br.targetY - (1 - t) * 320;
+      const fallX = br.targetX + (1 - t) * 45;
+      ctx.strokeStyle = "#ff8c28";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(fallX - 10, fallY - 10);
+      ctx.lineTo(fallX + 12, fallY + 8);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffe082";
+      ctx.beginPath();
+      ctx.arc(fallX + 4, fallY, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Spreading smoke clouds
+    for (const cloud of this.smokeClouds) {
+      const grad = ctx.createRadialGradient(
+        cloud.x,
+        cloud.y,
+        cloud.radius * 0.15,
+        cloud.x,
+        cloud.y,
+        cloud.radius
+      );
+      grad.addColorStop(0, "rgba(42, 38, 36, 0.32)");
+      grad.addColorStop(1, "rgba(42, 38, 36, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cloud.x, cloud.y, cloud.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Renders screen-edge heat vignette & warning banner when player approaches danger.
+   */
+  renderWarnings(ctx, elapsed) {
+    const danger = Math.max(this.playerHeat, this.heatExposure / 100);
+    if (danger > 0.15) {
+      ctx.save();
+      const pulse = 0.85 + Math.sin(elapsed * 8) * 0.15;
+      const alpha = Math.min(0.42, danger * 0.42) * pulse;
+      const grad = ctx.createRadialGradient(
+        CONFIG.WIDTH * 0.5,
+        CONFIG.HEIGHT * 0.5,
+        CONFIG.HEIGHT * 0.28,
+        CONFIG.WIDTH * 0.5,
+        CONFIG.HEIGHT * 0.5,
+        CONFIG.WIDTH * 0.62
+      );
+      grad.addColorStop(0, "rgba(255, 64, 16, 0)");
+      grad.addColorStop(1, `rgba(220, 48, 12, ${alpha.toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+      ctx.restore();
+    }
+
+    // Heat exposure bar (top-center)
+    if (this.heatExposure > 2 || this.playerHeat > 0.25 || this.inSmoke) {
+      const barW = 220;
+      const barH = 10;
+      const bx = (CONFIG.WIDTH - barW) * 0.5;
+      const by = 22;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(12, 16, 13, 0.78)";
+      ctx.strokeStyle = "rgba(255, 140, 56, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx - 6, by - 6, barW + 12, barH + 28, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(bx, by, barW, barH);
+
+      const pct = Math.min(1, this.heatExposure / 100);
+      ctx.fillStyle = pct > 0.7 ? "#ff4229" : "#ff9b38";
+      ctx.fillRect(bx, by, barW * pct, barH);
+
+      const label =
+        this.playerHeat > 0.35
+          ? "WARNING: EXTREME HEAT"
+          : this.inSmoke
+          ? "THICK SMOKE — SLOWED"
+          : "COOLING DOWN";
+
+      ctx.fillStyle = this.playerHeat > 0.35 ? "#ffd166" : "#d8ddd6";
+      ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(label, CONFIG.WIDTH * 0.5, by + 23);
+      ctx.restore();
+    }
+  }
+}
