@@ -113,6 +113,11 @@ document.getElementById("btn-resume").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.PLAYING);
 });
 
+document.getElementById("btn-pause-restart").addEventListener("click", () => {
+  scene.resetMarker();
+  stateManager.setState(GAME_STATES.PLAYING);
+});
+
 document.getElementById("btn-menu").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.MENU);
 });
