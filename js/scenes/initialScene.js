@@ -235,25 +235,44 @@ export class InitialScene {
   _renderSurvivalHUD(ctx) {
     const x = 18;
     const y = 58;
-    const w = 186;
+    const w = 194;
+    const fireDanger = Math.min(
+      100,
+      Math.round(Math.max(this.hazards.playerHeat * 100, this.fireSystem.activeCount * 2.2))
+    );
+    const dangerLabel =
+      fireDanger >= 75 ? "CRITICAL" : fireDanger >= 45 ? "HIGH" : fireDanger >= 20 ? "MOD" : "LOW";
+    const dangerColor =
+      fireDanger >= 75 ? "#ff4229" : fireDanger >= 45 ? "#ff8c38" : fireDanger >= 20 ? "#f2c14e" : "#4cd97b";
 
     const bars = [
-      { label: "HEALTH", value: this.player.health, max: this.player.maxHealth, color: "#4cd97b" },
-      { label: "STAMINA", value: this.player.stamina, max: this.player.maxStamina, color: "#f2c14e" },
-      { label: "SMOKE", value: this.player.smokeExposure, max: this.player.maxSmoke, color: "#9aa5a0" },
+      { label: "HEALTH", value: this.player.health, max: this.player.maxHealth, color: "#4cd97b", text: `${Math.round(this.player.health)}%` },
+      { label: "STAMINA", value: this.player.stamina, max: this.player.maxStamina, color: "#f2c14e", text: `${Math.round(this.player.stamina)}%` },
+      { label: "SMOKE", value: this.player.smokeExposure, max: this.player.maxSmoke, color: "#9aa5a0", text: `${Math.round(this.player.smokeExposure)}%` },
+      { label: "FIRE DANGER", value: fireDanger, max: 100, color: dangerColor, text: dangerLabel },
     ];
 
     ctx.save();
-    ctx.fillStyle = "rgba(10, 15, 12, 0.72)";
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
-    ctx.lineWidth = 1;
+    ctx.fillStyle = "rgba(10, 15, 12, 0.78)";
+    ctx.strokeStyle = fireDanger >= 75 ? "rgba(255, 66, 41, 0.65)" : "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.roundRect(x - 10, y - 10, w + 20, 92, 10);
+    ctx.roundRect(x - 10, y - 10, w + 20, 136, 12);
     ctx.fill();
     ctx.stroke();
 
+    // Header showing current level
+    ctx.fillStyle = "#ff9b38";
+    ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = "left";
+    ctx.fillText(`LEVEL ${this.level}`, x, y + 4);
+
+    ctx.fillStyle = dangerColor;
+    ctx.textAlign = "right";
+    ctx.fillText(fireDanger >= 45 ? "APPROACHING FIRE" : "STATUS OK", x + w, y + 4);
+
     bars.forEach((bar, i) => {
-      const by = y + i * 26;
+      const by = y + 18 + i * 26;
       const pct = Math.max(0, Math.min(1, bar.value / bar.max));
 
       ctx.fillStyle = "#d9e0d7";
@@ -261,9 +280,9 @@ export class InitialScene {
       ctx.textAlign = "left";
       ctx.fillText(bar.label, x, by + 6);
 
-      ctx.fillStyle = "#b6c0b2";
+      ctx.fillStyle = "#e8ece6";
       ctx.textAlign = "right";
-      ctx.fillText(`${Math.round(bar.value)}%`, x + w, by + 6);
+      ctx.fillText(bar.text, x + w, by + 6);
 
       ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
       ctx.fillRect(x, by + 10, w, 7);
@@ -275,27 +294,52 @@ export class InitialScene {
   }
 
   _renderLevelTimer(ctx) {
-    if (this.timeRemaining === null) return;
-    const secs = Math.ceil(this.timeRemaining);
-    const urgent = secs <= 15;
+    const hasTimer = this.timeRemaining !== null;
+    const secs = hasTimer ? Math.ceil(this.timeRemaining) : 0;
+    const urgent = hasTimer && secs <= 15;
+    const px = CONFIG.WIDTH - 178;
+    const py = 58;
 
     ctx.save();
     ctx.fillStyle = urgent ? "rgba(92, 18, 12, 0.85)" : "rgba(10, 16, 12, 0.78)";
-    ctx.strokeStyle = urgent ? "#ff5238" : "rgba(255, 184, 76, 0.55)";
+    ctx.strokeStyle = urgent ? "#ff5238" : "rgba(255, 184, 76, 0.5)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(CONFIG.WIDTH - 156, 58, 138, 46, 10);
+    ctx.roundRect(px, py, 160, 74, 12);
     ctx.fill();
     ctx.stroke();
 
+    // Countdown readout
     ctx.fillStyle = "#b6c0b2";
     ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = "center";
-    ctx.fillText(`LEVEL ${this.level} TIMER`, CONFIG.WIDTH - 87, 74);
+    ctx.textAlign = "left";
+    ctx.fillText("TIMER", px + 12, py + 18);
 
     ctx.fillStyle = urgent ? "#ffd166" : "#f3efe6";
-    ctx.font = '700 20px "Consolas", monospace';
-    ctx.fillText(`${secs}s`, CONFIG.WIDTH - 87, 96);
+    ctx.font = '700 18px "Consolas", monospace';
+    ctx.textAlign = "right";
+    ctx.fillText(hasTimer ? `${secs}s` : "OPEN", px + 148, py + 21);
+
+    // Live score readout
+    ctx.fillStyle = "#b6c0b2";
+    ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = "left";
+    ctx.fillText("SCORE", px + 12, py + 44);
+
+    ctx.fillStyle = "#6ff2ad";
+    ctx.font = '700 18px "Consolas", monospace';
+    ctx.textAlign = "right";
+    ctx.fillText(`${this.scoreSystem.liveScore}`, px + 148, py + 46);
+
+    // Rescued resources & supplies summary
+    ctx.fillStyle = "#d8ddd6";
+    ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `RES: ${this.scoreSystem.resourcesRescued}  •  SUP: ${this.scoreSystem.suppliesCollected}`,
+      px + 80,
+      py + 64
+    );
     ctx.restore();
   }
 
@@ -322,6 +366,14 @@ export class InitialScene {
       ctx.lineTo(-6, 6);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
+
+      // Distance label near ranger pointing to EVAC EXIT
+      ctx.save();
+      ctx.fillStyle = "#8bf5b8";
+      ctx.font = '700 10px "Consolas", monospace';
+      ctx.textAlign = "center";
+      ctx.fillText(`EVAC ${Math.round(dist)}px`, this.player.x, this.player.y - 46);
       ctx.restore();
     }
 
