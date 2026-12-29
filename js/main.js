@@ -69,11 +69,23 @@ function syncLevelButtons() {
 
 syncLevelButtons();
 
+const gameoverScoreEl = document.getElementById("gameover-score");
+const victoryScoreEl = document.getElementById("victory-score");
+
+function formatScoreSummary(report) {
+  if (!report) return "";
+  const b = report.breakdown;
+  return `Total Score: ${report.total} pts (Time +${b.survivalTimePoints} | HP +${b.healthPoints} | Evac +${b.evacuationBonus} | Res +${b.resourcePoints} | Sup +${b.supplyPoints} | Eff +${b.efficiencyBonus})`;
+}
+
 // Sync DOM screens & HUD with game state
 stateManager.onChange((nextState) => {
   if (nextState === GAME_STATES.VICTORY) {
     progress.completeLevel(scene.level);
     syncLevelButtons();
+    victoryScoreEl.textContent = formatScoreSummary(scene.scoreSystem.lastReport);
+  } else if (nextState === GAME_STATES.GAME_OVER) {
+    gameoverScoreEl.textContent = formatScoreSummary(scene.scoreSystem.lastReport);
   } else if (nextState === GAME_STATES.MENU) {
     syncLevelButtons();
   }
