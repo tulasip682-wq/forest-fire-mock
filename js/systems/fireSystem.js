@@ -31,10 +31,14 @@ export class FireSystem {
     this.scorchedCount = 0;
     this.burningTreesCount = 0;
 
-    this.reset();
+    this.reset(1);
   }
 
-  reset() {
+  reset(level = 1) {
+    this.level = level;
+    this.spreadInterval = level === 2 ? 1.65 : 2.6;
+    this.wind = level === 2 ? { x: -0.68, y: 0.14 } : { x: -0.4, y: 0.08 };
+
     this.cells = [];
     for (let r = 0; r < this.rows; r += 1) {
       const row = [];
@@ -57,9 +61,17 @@ export class FireSystem {
     this.scorchedCount = 0;
     this.burningTreesCount = 0;
 
-    // Seed initial ignition points along the right edge near the horizon glow
-    this.igniteCell(Math.floor(this.rows * 0.25), this.cols - 2, 1.0);
-    this.igniteCell(Math.floor(this.rows * 0.55), this.cols - 2, 0.9);
+    if (level === 2) {
+      // Level 2: multiple wildfire sources closing in from several directions
+      this.igniteCell(Math.floor(this.rows * 0.2), this.cols - 2, 1.0);
+      this.igniteCell(Math.floor(this.rows * 0.65), this.cols - 2, 0.95);
+      this.igniteCell(Math.floor(this.rows * 0.15), Math.floor(this.cols * 0.62), 0.9);
+      this.igniteCell(this.rows - 2, Math.floor(this.cols * 0.58), 0.85);
+    } else {
+      // Level 1: slower ignition along the right edge near the horizon glow
+      this.igniteCell(Math.floor(this.rows * 0.25), this.cols - 2, 1.0);
+      this.igniteCell(Math.floor(this.rows * 0.55), this.cols - 2, 0.9);
+    }
   }
 
   igniteCell(row, col, intensity = 0.85) {

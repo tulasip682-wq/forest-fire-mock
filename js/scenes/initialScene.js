@@ -23,6 +23,20 @@ export class InitialScene {
 
     // Playable Forest Ranger spawned in the central clearing safe zone
     this.player = new Player(assets, CONFIG.WIDTH * 0.5, 490);
+
+    // Level & countdown timer (Level 2 enforces a 60s evacuation limit)
+    this.level = 1;
+    this.timeRemaining = null;
+  }
+
+  loadLevel(level = 1) {
+    this.level = level;
+    this.timeRemaining = level === 2 ? 60 : null;
+    this.evacuation.configureLevel(level);
+    this.fireSystem.reset(level);
+    this.hazards.reset(level);
+    this.environment.resetVegetation();
+    this.player.spawn(CONFIG.WIDTH * 0.5, 490);
   }
 
   _createEmber(seedOffset = 0) {
@@ -38,10 +52,7 @@ export class InitialScene {
   }
 
   resetMarker() {
-    this.player.spawn(CONFIG.WIDTH * 0.5, 490);
-    this.fireSystem.reset();
-    this.hazards.reset();
-    this.environment.resetVegetation();
+    this.loadLevel(this.level);
   }
 
   update(dt, elapsed, input, state) {
@@ -67,6 +78,13 @@ export class InitialScene {
       const isProtected = this.evacuation.isProtected(this.player.x, this.player.y);
       const healthDepleted = this.player.updateSurvival(dt, this.hazards, isProtected);
       this.evacuation.update(this.fireSystem);
+
+      if (this.timeRemaining !== null) {
+        this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+        if (this.timeRemaining <= 0) {
+          return GAME_STATES.GAME_OVER;
+        }
+      }
 
       if (heatOverwhelmed || healthDepleted) {
         return GAME_STATES.GAME_OVER;
@@ -115,6 +133,7 @@ export class InitialScene {
       this.hazards.renderWorldHazards(ctx, elapsed);
       this.hazards.renderWarnings(ctx, elapsed);
       this._renderSurvivalHUD(ctx);
+      this._renderLevelTimer(ctx);
       this._renderLevel1Guide(ctx, elapsed);
     }
 
@@ -221,6 +240,31 @@ export class InitialScene {
       ctx.fillStyle = bar.label === "SMOKE" && pct > 0.7 ? "#ff6448" : bar.color;
       ctx.fillRect(x, by + 10, w * pct, 7);
     });
+    ctx.restore();
+  }
+
+  _renderLevelTimer(ctx) {
+    if (this.timeRemaining === null) return;
+    const secs = Math.ceil(this.timeRemaining);
+    const urgent = secs <= 15;
+
+    ctx.save();
+    ctx.fillStyle = urgent ? "rgba(92, 18, 12, 0.85)" : "rgba(10, 16, 12, 0.78)";
+    ctx.strokeStyle = urgent ? "#ff5238" : "rgba(255, 184, 76, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(CONFIG.WIDTH - 156, 58, 138, 46, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#b6c0b2";
+    ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText(`LEVEL ${this.level} TIMER`, CONFIG.WIDTH - 87, 74);
+
+    ctx.fillStyle = urgent ? "#ffd166" : "#f3efe6";
+    ctx.font = '700 20px "Consolas", monospace';
+    ctx.fillText(`${secs}s`, CONFIG.WIDTH - 87, 96);
     ctx.restore();
   }
 

@@ -55,7 +55,12 @@ stateManager.onChange((nextState) => {
 
 // Wire UI buttons
 document.getElementById("btn-start").addEventListener("click", () => {
-  scene.resetMarker();
+  scene.loadLevel(1);
+  stateManager.setState(GAME_STATES.PLAYING);
+});
+
+document.getElementById("btn-level2").addEventListener("click", () => {
+  scene.loadLevel(2);
   stateManager.setState(GAME_STATES.PLAYING);
 });
 
@@ -74,6 +79,12 @@ document.getElementById("btn-restart").addEventListener("click", () => {
 
 document.getElementById("btn-gameover-menu").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.MENU);
+});
+
+document.getElementById("btn-next-level").addEventListener("click", () => {
+  const next = scene.level === 1 ? 2 : 1;
+  scene.loadLevel(next);
+  stateManager.setState(GAME_STATES.PLAYING);
 });
 
 document.getElementById("btn-victory-restart").addEventListener("click", () => {

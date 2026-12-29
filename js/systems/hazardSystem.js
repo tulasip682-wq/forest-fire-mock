@@ -23,17 +23,26 @@ export class HazardSystem {
     this.heatExposure = 0; // 0..100 accumulated heat (100 => GAME_OVER)
     this.inSmoke = false;
 
-    this.reset();
+    this.reset(1);
   }
 
-  reset() {
-    this.smokeClouds = [
-      this._createSmokeCloud(1080, 340, 95),
-      this._createSmokeCloud(980, 520, 110),
-    ];
+  reset(level = 1) {
+    this.branchInterval = level === 2 ? 3.6 : 6.5;
+    this.smokeClouds =
+      level === 2
+        ? [
+            this._createSmokeCloud(1090, 320, 105),
+            this._createSmokeCloud(960, 520, 118),
+            this._createSmokeCloud(780, 390, 92),
+            this._createSmokeCloud(620, 580, 88),
+          ]
+        : [
+            this._createSmokeCloud(1080, 340, 95),
+            this._createSmokeCloud(980, 520, 110),
+          ];
     this.fallingBranches = [];
     this.barriers = [];
-    this.branchSpawnTimer = 1.8;
+    this.branchSpawnTimer = level === 2 ? 1.2 : 1.8;
     this.playerHeat = 0;
     this.heatExposure = 0;
     this.inSmoke = false;

@@ -24,41 +24,82 @@ export class EvacuationSystem {
       },
     ];
 
-    // Evacuation exit located on the western edge away from eastern wildfire ignition
-    this.exit = {
-      x: 92,
-      y: 382,
-      radius: 44,
-      label: "EVAC EXIT",
-    };
+    this.exit = { x: 92, y: 382, radius: 44, label: "EVAC EXIT" };
+    this.routes = [];
 
-    // Alternate safe routes from the central clearing toward the exit
-    this.routes = [
-      {
-        id: "north",
-        name: "North Trail",
-        points: [
-          { x: 640, y: 490 },
-          { x: 520, y: 390 },
-          { x: 350, y: 365 },
-          { x: 190, y: 375 },
-          { x: 92, y: 382 },
-        ],
-        blocked: false,
-      },
-      {
-        id: "south",
-        name: "South Creek Path",
-        points: [
-          { x: 640, y: 490 },
-          { x: 490, y: 540 },
-          { x: 345, y: 535 },
-          { x: 205, y: 465 },
-          { x: 92, y: 382 },
-        ],
-        blocked: false,
-      },
-    ];
+    this.configureLevel(1);
+  }
+
+  configureLevel(level = 1) {
+    if (level === 2) {
+      // More complicated zig-zag evacuation routes for Level 2
+      this.exit = {
+        x: 96,
+        y: 318,
+        radius: 42,
+        label: "EVAC EXIT",
+      };
+      this.routes = [
+        {
+          id: "north",
+          name: "Upper Ridge Switchback",
+          points: [
+            { x: 640, y: 490 },
+            { x: 560, y: 345 },
+            { x: 390, y: 425 },
+            { x: 255, y: 335 },
+            { x: 96, y: 318 },
+          ],
+          blocked: false,
+        },
+        {
+          id: "south",
+          name: "Creek Detour",
+          points: [
+            { x: 640, y: 490 },
+            { x: 500, y: 585 },
+            { x: 345, y: 535 },
+            { x: 230, y: 585 },
+            { x: 145, y: 440 },
+            { x: 96, y: 318 },
+          ],
+          blocked: false,
+        },
+      ];
+    } else {
+      this.exit = {
+        x: 92,
+        y: 382,
+        radius: 44,
+        label: "EVAC EXIT",
+      };
+      this.routes = [
+        {
+          id: "north",
+          name: "North Trail",
+          points: [
+            { x: 640, y: 490 },
+            { x: 520, y: 390 },
+            { x: 350, y: 365 },
+            { x: 190, y: 375 },
+            { x: 92, y: 382 },
+          ],
+          blocked: false,
+        },
+        {
+          id: "south",
+          name: "South Creek Path",
+          points: [
+            { x: 640, y: 490 },
+            { x: 490, y: 540 },
+            { x: 345, y: 535 },
+            { x: 205, y: 465 },
+            { x: 92, y: 382 },
+          ],
+          blocked: false,
+        },
+      ];
+    }
   }
 
   /**
