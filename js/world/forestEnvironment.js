@@ -172,6 +172,25 @@ export class ForestEnvironment {
   }
 
   /**
+   * Returns true if a circle at (x, y, radius) collides with a solid tree trunk or rock.
+   */
+  isBlockedByProp(x, y, radius = 14) {
+    for (const prop of this.props) {
+      if (prop.type === "tree") {
+        // Trunk collision footprint at tree base
+        const colR = 13 * prop.scale;
+        const dist = Math.hypot(x - prop.x, y - (prop.y - 6));
+        if (dist < colR + radius * 0.72) return true;
+      } else if (prop.type === "rock") {
+        const colR = 22 * prop.scale;
+        const dist = Math.hypot(x - prop.x, (y - (prop.y - 10)) * 1.25);
+        if (dist < colR + radius * 0.65) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Clamps any entity position within the single-screen playable boundaries.
    */
   clampToBounds(x, y, radius = 0) {

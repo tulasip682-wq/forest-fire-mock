@@ -63,10 +63,12 @@ export class InitialScene {
       this.player.update(dt, input, this.environment, this.fireSystem, this.hazards);
       this.fireSystem.update(dt);
       this.fireSystem.updateVegetation(dt, this.environment.props);
-      const overwhelmed = this.hazards.update(dt, this.player, this.fireSystem);
+      const heatOverwhelmed = this.hazards.update(dt, this.player, this.fireSystem);
+      const isProtected = this.evacuation.isProtected(this.player.x, this.player.y);
+      const healthDepleted = this.player.updateSurvival(dt, this.hazards, isProtected);
       this.evacuation.update(this.fireSystem);
 
-      if (overwhelmed) {
+      if (heatOverwhelmed || healthDepleted) {
         return GAME_STATES.GAME_OVER;
       }
       if (this.evacuation.hasReachedExit(this.player.x, this.player.y, this.player.radius)) {
@@ -112,6 +114,7 @@ export class InitialScene {
       this.fireSystem.renderSmoke(ctx);
       this.hazards.renderWorldHazards(ctx, elapsed);
       this.hazards.renderWarnings(ctx, elapsed);
+      this._renderSurvivalHUD(ctx);
     }
 
     // 3. Ambient ember particles
@@ -176,6 +179,48 @@ export class InitialScene {
     ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = "center";
     ctx.fillText("Scout (Phase 2 Test)", x, y - radius - 12);
+  }
+
+  _renderSurvivalHUD(ctx) {
+    const x = 18;
+    const y = 58;
+    const w = 186;
+
+    const bars = [
+      { label: "HEALTH", value: this.player.health, max: this.player.maxHealth, color: "#4cd97b" },
+      { label: "STAMINA", value: this.player.stamina, max: this.player.maxStamina, color: "#f2c14e" },
+      { label: "SMOKE", value: this.player.smokeExposure, max: this.player.maxSmoke, color: "#9aa5a0" },
+    ];
+
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 15, 12, 0.72)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x - 10, y - 10, w + 20, 92, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    bars.forEach((bar, i) => {
+      const by = y + i * 26;
+      const pct = Math.max(0, Math.min(1, bar.value / bar.max));
+
+      ctx.fillStyle = "#d9e0d7";
+      ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "left";
+      ctx.fillText(bar.label, x, by + 6);
+
+      ctx.fillStyle = "#b6c0b2";
+      ctx.textAlign = "right";
+      ctx.fillText(`${Math.round(bar.value)}%`, x + w, by + 6);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.fillRect(x, by + 10, w, 7);
+
+      ctx.fillStyle = bar.label === "SMOKE" && pct > 0.7 ? "#ff6448" : bar.color;
+      ctx.fillRect(x, by + 10, w * pct, 7);
+    });
+    ctx.restore();
   }
 
   _renderDebugOverlay(ctx, { fps, state, input, propCount }) {

@@ -16,23 +16,47 @@ export class Player {
 
     this.facing = "down"; // "down" | "up" | "left" | "right"
     this.isMoving = false;
+    this.isSprinting = false;
     this.animTime = 0;
+
+    // Survival stats
+    this.maxHealth = 100;
+    this.health = 100;
+    this.maxStamina = 100;
+    this.stamina = 100;
+    this.maxSmoke = 100;
+    this.smokeExposure = 0;
   }
 
   /**
-   * Resets player position and facing to spawn point.
+   * Resets player position, facing, and survival stats to spawn point.
    */
   spawn(x = this.spawnX, y = this.spawnY) {
     this.x = x;
     this.y = y;
     this.facing = "down";
     this.isMoving = false;
+    this.isSprinting = false;
     this.animTime = 0;
+    this.health = this.maxHealth;
+    this.stamina = this.maxStamina;
+    this.smokeExposure = 0;
   }
 
   update(dt, input, environment, fireSystem = null, hazardSystem = null) {
     const move = input.getMovementVector();
     this.isMoving = move.x !== 0 || move.y !== 0;
+
+    // Sprint with Shift if stamina is available
+    const wantsSprint = input.isDown("ShiftLeft") || input.isDown("ShiftRight");
+    this.isSprinting = this.isMoving && wantsSprint && this.stamina > 6;
+
+    if (this.isSprinting) {
+      this.stamina = Math.max(0, this.stamina - dt * 28);
+    } else {
+      const regenRate = this.isMoving ? 14 : 24;
+      this.stamina = Math.min(this.maxStamina, this.stamina + dt * regenRate);
+    }
 
     if (this.isMoving) {
       // Update directional facing based on dominant axis
@@ -42,13 +66,15 @@ export class Player {
         this.facing = move.y > 0 ? "down" : "up";
       }
 
-      const speedMult = hazardSystem ? hazardSystem.getSpeedMultiplier() : 1;
-      const nextX = this.x + move.x * this.speed * speedMult * dt;
-      const nextY = this.y + move.y * this.speed * speedMult * dt;
+      const smokeMult = hazardSystem ? hazardSystem.getSpeedMultiplier() : 1;
+      const sprintMult = this.isSprinting ? 1.45 : 1;
+      const nextX = this.x + move.x * this.speed * smokeMult * sprintMult * dt;
+      const nextY = this.y + move.y * this.speed * smokeMult * sprintMult * dt;
       const clamped = environment.clampToBounds(nextX, nextY, this.radius);
 
-      // Block entry into actively burning cells and temporary fire barriers
+      // Block entry into solid trees, rocks, burning cells, and temporary fire barriers
       const isBlocked = (tx, ty) => {
+        if (environment.isBlockedByProp(tx, ty, this.radius)) return true;
         if (fireSystem && fireSystem.getHeatAt(tx, ty) > 0.35) return true;
         if (hazardSystem && hazardSystem.isBlockedByBarrier(tx, ty, this.radius)) return true;
         return false;
@@ -65,6 +91,37 @@ export class Player {
     }
 
     this.animTime += dt;
+  }
+
+  /**
+   * Updates health & smoke exposure consequences from hazards and safe zones.
+   * Returns true if health drops to 0.
+   */
+  updateSurvival(dt, hazardSystem, isProtected) {
+    if (isProtected) {
+      this.smokeExposure = Math.max(0, this.smokeExposure - dt * 26);
+      this.stamina = Math.min(this.maxStamina, this.stamina + dt * 16);
+      return false;
+    }
+
+    // Smoke exposure tracking
+    if (hazardSystem && hazardSystem.inSmoke) {
+      this.smokeExposure = Math.min(this.maxSmoke, this.smokeExposure + dt * 18);
+    } else {
+      this.smokeExposure = Math.max(0, this.smokeExposure - dt * 9);
+    }
+
+    // Heat damage
+    if (hazardSystem && hazardSystem.playerHeat > 0.35) {
+      this.health = Math.max(0, this.health - hazardSystem.playerHeat * dt * 22);
+    }
+
+    // Severe smoke exposure damages health over time
+    if (this.smokeExposure >= 80) {
+      this.health = Math.max(0, this.health - dt * 12);
+    }
+
+    return this.health <= 0;
   }
 
   render(ctx, elapsed) {
