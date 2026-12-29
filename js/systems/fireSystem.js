@@ -22,10 +22,13 @@ export class FireSystem {
     this.wind = { x: -0.6, y: 0.1 };
 
     this.cells = [];
+    this.smokeParticles = [];
+    this.smokeSpawnTimer = 0;
     this.spreadTimer = 0;
     this.spreadInterval = 1.65; // Seconds between spread ticks
     this.activeCount = 0;
     this.scorchedCount = 0;
+    this.burningTreesCount = 0;
 
     this.reset();
   }
@@ -46,9 +49,12 @@ export class FireSystem {
       this.cells.push(row);
     }
 
+    this.smokeParticles = [];
+    this.smokeSpawnTimer = 0;
     this.spreadTimer = 0;
     this.activeCount = 0;
     this.scorchedCount = 0;
+    this.burningTreesCount = 0;
 
     // Seed initial ignition points along the right edge near the horizon glow
     this.igniteCell(Math.floor(this.rows * 0.25), this.cols - 2, 1.0);
@@ -120,6 +126,143 @@ export class FireSystem {
       this.spreadTimer = 0;
       this._spreadStep();
     }
+
+    // Spawn and update rising smoke particles
+    this.smokeSpawnTimer += dt;
+    if (this.smokeSpawnTimer >= 0.18 && this.smokeParticles.length < 90) {
+      this.smokeSpawnTimer = 0;
+      this._spawnSmokeFromActiveFires();
+    }
+    this._updateSmoke(dt);
+  }
+
+  /**
+   * Dynamically ignites nearby vegetation (trees/bushes) and turns burning props charred over time.
+   */
+  updateVegetation(dt, props) {
+    let burningTrees = 0;
+
+    for (const prop of props) {
+      if (prop.type !== "tree" && prop.type !== "bush") continue;
+
+      if (prop.burnState === "healthy") {
+        // Check if any nearby grid cell is actively burning
+        const heat = this.getHeatAt(prop.x, prop.y);
+        if (heat > 0.35 && Math.random() < dt * 0.85) {
+          prop.burnState = "burning";
+          prop.burnTimer = 0;
+        }
+      } else if (prop.burnState === "burning") {
+        burningTrees += 1;
+        prop.burnTimer += dt;
+
+        // Spawn extra smoke above burning trees/bushes
+        if (Math.random() < dt * 3.5 && this.smokeParticles.length < 110) {
+          this.smokeParticles.push({
+            x: prop.x + (Math.random() - 0.5) * 18,
+            y: prop.y - (prop.type === "tree" ? 58 : 20) * prop.scale,
+            vx: this.wind.x * 28 + (Math.random() - 0.5) * 14,
+            vy: -28 - Math.random() * 22,
+            radius: 10 + Math.random() * 10,
+            maxRadius: 40 + Math.random() * 22,
+            life: 0,
+            maxLife: 2.8 + Math.random() * 1.4,
+          });
+        }
+
+        // Burning trees can spark nearby ground cells
+        if (Math.random() < dt * 0.22) {
+          const offsetX = (Math.random() - 0.5) * 90;
+          const offsetY = (Math.random() - 0.5) * 60;
+          this.igniteAt(prop.x + offsetX, prop.y + offsetY, 0.55);
+        }
+
+        if (prop.burnTimer >= prop.maxBurnTime) {
+          prop.burnState = "charred";
+        }
+      }
+    }
+
+    this.burningTreesCount = burningTrees;
+  }
+
+  _spawnSmokeFromActiveFires() {
+    for (let r = 0; r < this.rows; r += 1) {
+      for (let c = 0; c < this.cols; c += 1) {
+        const cell = this.cells[r][c];
+        if (cell.state !== CELL_STATE.BURNING) continue;
+        if (Math.random() > 0.28) continue;
+
+        const { x, y } = this._cellCenter(r, c);
+        this.smokeParticles.push({
+          x: x + (Math.random() - 0.5) * 18,
+          y: y - 10,
+          vx: this.wind.x * 24 + (Math.random() - 0.5) * 12,
+          vy: -24 - Math.random() * 20,
+          radius: 8 + Math.random() * 8,
+          maxRadius: 34 + Math.random() * 18,
+          life: 0,
+          maxLife: 2.2 + Math.random() * 1.4,
+        });
+      }
+    }
+  }
+
+  _updateSmoke(dt) {
+    for (let i = this.smokeParticles.length - 1; i >= 0; i -= 1) {
+      const p = this.smokeParticles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        this.smokeParticles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const t = p.life / p.maxLife;
+      p.radius = 8 + (p.maxRadius - 8) * t;
+    }
+  }
+
+  /**
+   * Renders soft expanding fire heat zones around burning cells.
+   */
+  renderFireZones(ctx, elapsed) {
+    ctx.save();
+    for (let r = 0; r < this.rows; r += 1) {
+      for (let c = 0; c < this.cols; c += 1) {
+        const cell = this.cells[r][c];
+        if (cell.state !== CELL_STATE.BURNING) continue;
+
+        const { x, y } = this._cellCenter(r, c);
+        const pulse = 0.94 + Math.sin(elapsed * 3.5 + cell.seed) * 0.06;
+        const zoneRadius = this.cellSize * (1.2 + cell.intensity * 0.55) * pulse;
+        const grad = ctx.createRadialGradient(x, y, 4, x, y, zoneRadius);
+        grad.addColorStop(0, "rgba(255, 96, 20, 0.14)");
+        grad.addColorStop(0.65, "rgba(255, 72, 16, 0.05)");
+        grad.addColorStop(1, "rgba(255, 72, 16, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, zoneRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Renders rising smoke particles over the wildfire.
+   */
+  renderSmoke(ctx) {
+    ctx.save();
+    for (const p of this.smokeParticles) {
+      const t = p.life / p.maxLife;
+      const alpha = (1 - t) * 0.28;
+      ctx.fillStyle = `rgba(52, 48, 46, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _spreadStep() {

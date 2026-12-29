@@ -95,7 +95,13 @@ export class ForestEnvironment {
     ];
 
     for (const t of treeLayout) {
-      props.push({ type: "tree", ...t });
+      props.push({
+        type: "tree",
+        burnState: "healthy", // "healthy" | "burning" | "charred"
+        burnTimer: 0,
+        maxBurnTime: 18,
+        ...t,
+      });
     }
 
     // Bushes & undergrowth
@@ -115,10 +121,17 @@ export class ForestEnvironment {
     ];
 
     for (const b of bushLayout) {
-      props.push({ type: "bush", spriteKey: "bush", ...b });
+      props.push({
+        type: "bush",
+        spriteKey: "bush",
+        burnState: "healthy",
+        burnTimer: 0,
+        maxBurnTime: 12,
+        ...b,
+      });
     }
 
-    // Rocks & boulders
+    // Rocks & boulders (non-flammable)
     const rockLayout = [
       { x: 315, y: 422, scale: 0.82 },
       { x: 958, y: 410, scale: 0.9 },
@@ -129,10 +142,22 @@ export class ForestEnvironment {
     ];
 
     for (const r of rockLayout) {
-      props.push({ type: "rock", spriteKey: "rock", ...r });
+      props.push({ type: "rock", spriteKey: "rock", burnState: "none", ...r });
     }
 
     return props;
+  }
+
+  /**
+   * Resets all trees and bushes back to healthy state.
+   */
+  resetVegetation() {
+    for (const prop of this.props) {
+      if (prop.type === "tree" || prop.type === "bush") {
+        prop.burnState = "healthy";
+        prop.burnTimer = 0;
+      }
+    }
   }
 
   /**
@@ -325,10 +350,60 @@ export class ForestEnvironment {
   }
 
   /**
-   * Renders a single environment prop (tree, bush, or rock).
+   * Renders a single environment prop (tree, bush, or rock), including burning & charred states.
    */
-  renderProp(ctx, prop) {
+  renderProp(ctx, prop, elapsed = 0) {
+    if (prop.burnState === "charred") {
+      ctx.save();
+      ctx.filter = "brightness(0.28) grayscale(1)";
+      this._drawSprite(ctx, prop.spriteKey, prop.x, prop.y, prop.scale);
+      ctx.restore();
+      return;
+    }
+
     this._drawSprite(ctx, prop.spriteKey, prop.x, prop.y, prop.scale);
+
+    if (prop.burnState === "burning") {
+      const flicker = 0.85 + Math.sin(elapsed * 11 + prop.x * 0.1) * 0.15;
+      const flameH = (prop.type === "tree" ? 68 : 34) * prop.scale * flicker;
+      const flameW = (prop.type === "tree" ? 42 : 28) * prop.scale;
+      const baseY = prop.y - (prop.type === "tree" ? 36 : 12) * prop.scale;
+
+      ctx.save();
+      // Warm tree fire glow
+      const glow = ctx.createRadialGradient(
+        prop.x,
+        baseY - flameH * 0.35,
+        6,
+        prop.x,
+        baseY - flameH * 0.35,
+        flameH * 1.15
+      );
+      glow.addColorStop(0, "rgba(255, 145, 36, 0.5)");
+      glow.addColorStop(1, "rgba(255, 60, 10, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(prop.x, baseY - flameH * 0.35, flameH * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer flame on canopy
+      ctx.fillStyle = "rgba(242, 86, 20, 0.85)";
+      ctx.beginPath();
+      ctx.moveTo(prop.x - flameW * 0.5, baseY + 6);
+      ctx.quadraticCurveTo(prop.x - flameW * 0.3, baseY - flameH * 0.7, prop.x, baseY - flameH);
+      ctx.quadraticCurveTo(prop.x + flameW * 0.35, baseY - flameH * 0.65, prop.x + flameW * 0.5, baseY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner bright core
+      ctx.fillStyle = "rgba(255, 224, 102, 0.9)";
+      ctx.beginPath();
+      ctx.moveTo(prop.x - flameW * 0.25, baseY + 4);
+      ctx.quadraticCurveTo(prop.x, baseY - flameH * 0.68, prop.x + flameW * 0.25, baseY + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   _drawSprite(ctx, key, x, y, scale = 1) {

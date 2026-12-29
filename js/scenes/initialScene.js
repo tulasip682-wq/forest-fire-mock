@@ -35,6 +35,7 @@ export class InitialScene {
   resetMarker() {
     this.player.spawn(CONFIG.WIDTH * 0.5, 490);
     this.fireSystem.reset();
+    this.environment.resetVegetation();
   }
 
   update(dt, elapsed, input, state) {
@@ -51,10 +52,11 @@ export class InitialScene {
       }
     }
 
-    // Update playable Forest Ranger & wildfire spread when actively playing
+    // Update playable Forest Ranger, wildfire spread & burning vegetation when actively playing
     if (state === GAME_STATES.PLAYING) {
       this.player.update(dt, input, this.environment);
       this.fireSystem.update(dt);
+      this.fireSystem.updateVegetation(dt, this.environment.props);
     }
   }
 
@@ -62,12 +64,16 @@ export class InitialScene {
     // 1. Detailed single-screen natural background, path, far tree line, and grass tufts
     this.environment.renderBackground(ctx, elapsed);
 
-    // 2. Scorched ground marks from the wildfire
+    const showPlayer =
+      state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED;
+
+    // 2. Expanding fire heat zones & scorched ground marks
+    if (showPlayer) {
+      this.fireSystem.renderFireZones(ctx, elapsed);
+    }
     this.fireSystem.renderScorchMarks(ctx);
 
     // 3. Depth-sorted forest props (trees, bushes, rocks) + Forest Ranger
-    const showPlayer =
-      state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED;
     const sortedProps = this.environment.getSortedProps();
     let playerDrawn = false;
 
@@ -76,16 +82,17 @@ export class InitialScene {
         this.player.render(ctx, elapsed);
         playerDrawn = true;
       }
-      this.environment.renderProp(ctx, prop);
+      this.environment.renderProp(ctx, prop, elapsed);
     }
 
     if (showPlayer && !playerDrawn) {
       this.player.render(ctx, elapsed);
     }
 
-    // 4. Active spreading wildfire flames
+    // 4. Active spreading wildfire flames & rising smoke plumes
     if (showPlayer) {
       this.fireSystem.renderFlames(ctx, elapsed);
+      this.fireSystem.renderSmoke(ctx);
     }
 
     // 3. Ambient ember particles
@@ -175,7 +182,7 @@ export class InitialScene {
     ctx.fillText(`Pointer: ${input.pointer.x}, ${input.pointer.y}`, x + 12, y + 62);
     ctx.fillText(`Ranger:  ${Math.round(this.player.x)}, ${Math.round(this.player.y)} (${this.player.facing})`, x + 12, y + 80);
     ctx.fillText(`Props:   ${propCount} | Single-Screen`, x + 12, y + 98);
-    ctx.fillText(`Fire:    ${this.fireSystem.activeCount} active / ${this.fireSystem.scorchedCount} ash`, x + 12, y + 116);
+    ctx.fillText(`Fire:    ${this.fireSystem.activeCount} active / ${this.fireSystem.burningTreesCount} veg / ${this.fireSystem.scorchedCount} ash`, x + 12, y + 116);
     ctx.restore();
   }
 }
