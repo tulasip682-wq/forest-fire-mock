@@ -11,9 +11,10 @@ export const CELL_STATE = Object.freeze({
  * scorched ground marks, and helper queries for heat/extinguishing.
  */
 export class FireSystem {
-  constructor(bounds = CONFIG.PLAY_BOUNDS, cellSize = 44) {
+  constructor(bounds = CONFIG.PLAY_BOUNDS, cellSize = 44, isProtectedFn = () => false) {
     this.bounds = bounds;
     this.cellSize = cellSize;
+    this.isProtectedFn = isProtectedFn;
 
     this.cols = Math.ceil((bounds.right - bounds.left) / cellSize);
     this.rows = Math.ceil((bounds.bottom - bounds.top) / cellSize);
@@ -65,6 +66,9 @@ export class FireSystem {
     if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return false;
     const cell = this.cells[row][col];
     if (cell.state !== CELL_STATE.CLEAR) return false;
+
+    const { x, y } = this._cellCenter(row, col);
+    if (this.isProtectedFn(x, y)) return false;
 
     cell.state = CELL_STATE.BURNING;
     cell.intensity = intensity;

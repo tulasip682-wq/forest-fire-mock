@@ -1,22 +1,29 @@
 import { CONFIG, GAME_STATES } from "../config.js";
 import { Player } from "../entities/player.js";
+import { EvacuationSystem } from "../systems/evacuationSystem.js";
 import { FireSystem } from "../systems/fireSystem.js";
 import { ForestEnvironment } from "../world/forestEnvironment.js";
 
 /**
  * Main single-screen forest scene.
- * Preserves Phase 1-3 features and integrates the spreading wildfire system.
+ * Preserves Phase 1-5 features and adds protected safe zones, dynamic safe routes,
+ * inaccessible burning areas, and the evacuation exit.
  */
 export class InitialScene {
   constructor(assets) {
     this.assets = assets;
     this.environment = new ForestEnvironment(assets);
-    this.fireSystem = new FireSystem(CONFIG.PLAY_BOUNDS);
+    this.evacuation = new EvacuationSystem();
+    this.fireSystem = new FireSystem(
+      CONFIG.PLAY_BOUNDS,
+      44,
+      (x, y) => this.evacuation.isProtected(x, y)
+    );
 
     // Ambient drifting embers
     this.embers = Array.from({ length: 42 }, (_, i) => this._createEmber(i));
 
-    // Playable Forest Ranger spawned in the central clearing
+    // Playable Forest Ranger spawned in the central clearing safe zone
     this.player = new Player(assets, CONFIG.WIDTH * 0.5, 490);
   }
 
@@ -52,12 +59,18 @@ export class InitialScene {
       }
     }
 
-    // Update playable Forest Ranger, wildfire spread & burning vegetation when actively playing
+    // Update playable Forest Ranger, wildfire spread, burning vegetation & safe routes
     if (state === GAME_STATES.PLAYING) {
-      this.player.update(dt, input, this.environment);
+      this.player.update(dt, input, this.environment, this.fireSystem);
       this.fireSystem.update(dt);
       this.fireSystem.updateVegetation(dt, this.environment.props);
+      this.evacuation.update(this.fireSystem);
+
+      if (this.evacuation.hasReachedExit(this.player.x, this.player.y, this.player.radius)) {
+        return GAME_STATES.VICTORY;
+      }
     }
+    return null;
   }
 
   render(ctx, elapsed, { state, fps, input, showDebug }) {
@@ -67,11 +80,12 @@ export class InitialScene {
     const showPlayer =
       state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED;
 
-    // 2. Expanding fire heat zones & scorched ground marks
+    // 2. Expanding fire heat zones, scorched ground marks, safe routes & protected zones
     if (showPlayer) {
       this.fireSystem.renderFireZones(ctx, elapsed);
     }
     this.fireSystem.renderScorchMarks(ctx);
+    this.evacuation.render(ctx, elapsed);
 
     // 3. Depth-sorted forest props (trees, bushes, rocks) + Forest Ranger
     const sortedProps = this.environment.getSortedProps();

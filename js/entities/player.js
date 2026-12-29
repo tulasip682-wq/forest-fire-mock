@@ -30,7 +30,7 @@ export class Player {
     this.animTime = 0;
   }
 
-  update(dt, input, environment) {
+  update(dt, input, environment, fireSystem = null) {
     const move = input.getMovementVector();
     this.isMoving = move.x !== 0 || move.y !== 0;
 
@@ -45,8 +45,19 @@ export class Player {
       const nextX = this.x + move.x * this.speed * dt;
       const nextY = this.y + move.y * this.speed * dt;
       const clamped = environment.clampToBounds(nextX, nextY, this.radius);
-      this.x = clamped.x;
-      this.y = clamped.y;
+
+      // Block entry into actively burning cells so flames are inaccessible
+      const isBlockedByFire = (tx, ty) =>
+        fireSystem ? fireSystem.getHeatAt(tx, ty) > 0.35 : false;
+
+      if (!isBlockedByFire(clamped.x, clamped.y)) {
+        this.x = clamped.x;
+        this.y = clamped.y;
+      } else if (!isBlockedByFire(clamped.x, this.y)) {
+        this.x = clamped.x;
+      } else if (!isBlockedByFire(this.x, clamped.y)) {
+        this.y = clamped.y;
+      }
     }
 
     this.animTime += dt;

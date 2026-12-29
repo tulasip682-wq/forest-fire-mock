@@ -25,6 +25,7 @@ const screens = {
   [GAME_STATES.MENU]: document.getElementById("menu-screen"),
   [GAME_STATES.PAUSED]: document.getElementById("pause-screen"),
   [GAME_STATES.GAME_OVER]: document.getElementById("gameover-screen"),
+  [GAME_STATES.VICTORY]: document.getElementById("victory-screen"),
 };
 
 const loadingBar = document.getElementById("loading-bar");
@@ -75,6 +76,15 @@ document.getElementById("btn-gameover-menu").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.MENU);
 });
 
+document.getElementById("btn-victory-restart").addEventListener("click", () => {
+  scene.resetMarker();
+  stateManager.setState(GAME_STATES.PLAYING);
+});
+
+document.getElementById("btn-victory-menu").addEventListener("click", () => {
+  stateManager.setState(GAME_STATES.MENU);
+});
+
 // Create game loop
 const loop = new GameLoop({
   update(dt, elapsed) {
@@ -92,7 +102,10 @@ const loop = new GameLoop({
       }
     }
 
-    scene.update(dt, elapsed, input, stateManager.getState());
+    const nextState = scene.update(dt, elapsed, input, stateManager.getState());
+    if (nextState) {
+      stateManager.setState(nextState);
+    }
     input.endFrame();
   },
 
