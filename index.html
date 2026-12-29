@@ -28,10 +28,22 @@
           <h1>EMBERWATCH</h1>
           <p class="subtitle">Forest Fire Survival</p>
           <div class="menu-actions">
-            <button id="btn-start" class="btn btn-primary" type="button">Level 1 — Clearing</button>
-            <button id="btn-level2" class="btn btn-secondary" type="button">Level 2 — Inferno</button>
-            <button id="btn-level3" class="btn btn-secondary" type="button">Level 3 — Shifting Wilds</button>
-            <button id="btn-level4" class="btn btn-secondary" type="button">Level 4 — Firestorm</button>
+            <button id="btn-start" class="btn btn-primary btn-level" data-level="1" type="button">
+              <span>Level 1 — Clearing</span>
+              <span class="level-badge" id="badge-level-1">PLAY</span>
+            </button>
+            <button id="btn-level2" class="btn btn-secondary btn-level" data-level="2" type="button">
+              <span>Level 2 — Inferno</span>
+              <span class="level-badge" id="badge-level-2">LOCKED</span>
+            </button>
+            <button id="btn-level3" class="btn btn-secondary btn-level" data-level="3" type="button">
+              <span>Level 3 — Shifting Wilds</span>
+              <span class="level-badge" id="badge-level-3">LOCKED</span>
+            </button>
+            <button id="btn-level4" class="btn btn-secondary btn-level" data-level="4" type="button">
+              <span>Level 4 — Firestorm</span>
+              <span class="level-badge" id="badge-level-4">LOCKED</span>
+            </button>
           </div>
           <p class="hint-text">Move: <span>WASD / Arrows</span> &middot; Pause: <span>P / Esc</span> &middot; Debug: <span>F3</span></p>
         </div>

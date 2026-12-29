@@ -10,6 +10,7 @@ import {
 } from "./engine/assets.js";
 import { GameLoop } from "./engine/gameLoop.js";
 import { InputManager } from "./engine/input.js";
+import { ProgressManager } from "./engine/progress.js";
 import { GameStateManager } from "./engine/state.js";
 import { InitialScene } from "./scenes/initialScene.js";
 
@@ -36,13 +37,47 @@ const hudState = document.getElementById("hud-state");
 // Core systems
 const assets = new AssetManager();
 const input = new InputManager(canvas);
+const progress = new ProgressManager();
 const stateManager = new GameStateManager(GAME_STATES.BOOT);
 const scene = new InitialScene(assets);
 
 let showDebug = false;
 
+const levelButtons = [
+  { level: 1, el: document.getElementById("btn-start"), badge: document.getElementById("badge-level-1") },
+  { level: 2, el: document.getElementById("btn-level2"), badge: document.getElementById("badge-level-2") },
+  { level: 3, el: document.getElementById("btn-level3"), badge: document.getElementById("badge-level-3") },
+  { level: 4, el: document.getElementById("btn-level4"), badge: document.getElementById("badge-level-4") },
+];
+
+function syncLevelButtons() {
+  for (const item of levelButtons) {
+    const unlocked = progress.isUnlocked(item.level);
+    const completed = progress.isCompleted(item.level);
+    item.el.disabled = !unlocked;
+    item.el.classList.toggle("locked", !unlocked);
+    item.el.classList.toggle("completed", completed);
+    if (completed) {
+      item.badge.textContent = "✓ DONE";
+    } else if (unlocked) {
+      item.badge.textContent = "PLAY";
+    } else {
+      item.badge.textContent = "🔒 LOCKED";
+    }
+  }
+}
+
+syncLevelButtons();
+
 // Sync DOM screens & HUD with game state
 stateManager.onChange((nextState) => {
+  if (nextState === GAME_STATES.VICTORY) {
+    progress.completeLevel(scene.level);
+    syncLevelButtons();
+  } else if (nextState === GAME_STATES.MENU) {
+    syncLevelButtons();
+  }
+
   Object.entries(screens).forEach(([key, el]) => {
     el.classList.toggle("active", key === nextState);
   });
@@ -53,26 +88,14 @@ stateManager.onChange((nextState) => {
   hudState.textContent = nextState;
 });
 
-// Wire UI buttons
-document.getElementById("btn-start").addEventListener("click", () => {
-  scene.loadLevel(1);
-  stateManager.setState(GAME_STATES.PLAYING);
-});
-
-document.getElementById("btn-level2").addEventListener("click", () => {
-  scene.loadLevel(2);
-  stateManager.setState(GAME_STATES.PLAYING);
-});
-
-document.getElementById("btn-level3").addEventListener("click", () => {
-  scene.loadLevel(3);
-  stateManager.setState(GAME_STATES.PLAYING);
-});
-
-document.getElementById("btn-level4").addEventListener("click", () => {
-  scene.loadLevel(4);
-  stateManager.setState(GAME_STATES.PLAYING);
-});
+// Wire UI buttons (respecting sequential unlock state)
+for (const item of levelButtons) {
+  item.el.addEventListener("click", () => {
+    if (!progress.isUnlocked(item.level)) return;
+    scene.loadLevel(item.level);
+    stateManager.setState(GAME_STATES.PLAYING);
+  });
+}
 
 document.getElementById("btn-resume").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.PLAYING);
