@@ -1,9 +1,10 @@
 import { CONFIG, GAME_STATES } from "../config.js";
+import { Player } from "../entities/player.js";
 import { ForestEnvironment } from "../world/forestEnvironment.js";
 
 /**
  * Main single-screen forest scene.
- * Preserves Phase 1 loop/input/state/debug features and renders the Phase 2 ForestEnvironment.
+ * Preserves Phase 1-2 features and renders the playable Phase 3 Forest Ranger.
  */
 export class InitialScene {
   constructor(assets) {
@@ -13,13 +14,8 @@ export class InitialScene {
     // Ambient drifting embers
     this.embers = Array.from({ length: 42 }, (_, i) => this._createEmber(i));
 
-    // Simple controllable marker in PLAYING state to verify input & screen boundaries
-    this.marker = {
-      x: CONFIG.WIDTH * 0.5,
-      y: 490,
-      speed: 260,
-      radius: 14,
-    };
+    // Playable Forest Ranger spawned in the central clearing
+    this.player = new Player(assets, CONFIG.WIDTH * 0.5, 490);
   }
 
   _createEmber(seedOffset = 0) {
@@ -35,8 +31,7 @@ export class InitialScene {
   }
 
   resetMarker() {
-    this.marker.x = CONFIG.WIDTH * 0.5;
-    this.marker.y = 490;
+    this.player.spawn(CONFIG.WIDTH * 0.5, 490);
   }
 
   update(dt, elapsed, input, state) {
@@ -53,15 +48,9 @@ export class InitialScene {
       }
     }
 
-    // Move the scout marker when actively playing, clamped to screen boundaries
+    // Update playable Forest Ranger when actively playing
     if (state === GAME_STATES.PLAYING) {
-      const move = input.getMovementVector();
-      const nextX = this.marker.x + move.x * this.marker.speed * dt;
-      const nextY = this.marker.y + move.y * this.marker.speed * dt;
-
-      const clamped = this.environment.clampToBounds(nextX, nextY, this.marker.radius);
-      this.marker.x = clamped.x;
-      this.marker.y = clamped.y;
+      this.player.update(dt, input, this.environment);
     }
   }
 
@@ -69,22 +58,22 @@ export class InitialScene {
     // 1. Detailed single-screen natural background, path, far tree line, and grass tufts
     this.environment.renderBackground(ctx, elapsed);
 
-    // 2. Depth-sorted forest props (trees, bushes, rocks) + scout marker
-    const showMarker =
+    // 2. Depth-sorted forest props (trees, bushes, rocks) + Forest Ranger
+    const showPlayer =
       state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED;
     const sortedProps = this.environment.getSortedProps();
-    let markerDrawn = false;
+    let playerDrawn = false;
 
     for (const prop of sortedProps) {
-      if (showMarker && !markerDrawn && this.marker.y < prop.y) {
-        this._renderMarker(ctx, elapsed);
-        markerDrawn = true;
+      if (showPlayer && !playerDrawn && this.player.y < prop.y) {
+        this.player.render(ctx, elapsed);
+        playerDrawn = true;
       }
       this.environment.renderProp(ctx, prop);
     }
 
-    if (showMarker && !markerDrawn) {
-      this._renderMarker(ctx, elapsed);
+    if (showPlayer && !playerDrawn) {
+      this.player.render(ctx, elapsed);
     }
 
     // 3. Ambient ember particles
@@ -172,7 +161,7 @@ export class InitialScene {
     ctx.fillText(`FPS:     ${fps}`, x + 12, y + 44);
     ctx.fillText(`State:   ${state}`, x + 12, y + 62);
     ctx.fillText(`Pointer: ${input.pointer.x}, ${input.pointer.y}`, x + 12, y + 80);
-    ctx.fillText(`Marker:  ${Math.round(this.marker.x)}, ${Math.round(this.marker.y)}`, x + 12, y + 98);
+    ctx.fillText(`Ranger:  ${Math.round(this.player.x)}, ${Math.round(this.player.y)} (${this.player.facing})`, x + 12, y + 98);
     ctx.fillText(`Props:   ${propCount} | Single-Screen`, x + 12, y + 116);
     ctx.restore();
   }

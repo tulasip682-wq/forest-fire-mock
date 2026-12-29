@@ -261,3 +261,95 @@ export function createGrassTuftSprite() {
 
   return canvas;
 }
+
+/**
+ * Helper to create a procedural Forest Ranger character sprite.
+ * Supports facing: "down" | "up" | "side" (side is mirrored horizontally for left/right).
+ */
+export function createRangerSprite(facing = "down") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 80;
+  const ctx = canvas.getContext("2d");
+
+  const cx = 32;
+
+  // Boots
+  ctx.fillStyle = "#2b1d14";
+  if (facing === "side") {
+    ctx.fillRect(cx - 8, 63, 14, 9);
+    ctx.fillRect(cx - 2, 63, 12, 9);
+  } else {
+    ctx.fillRect(cx - 11, 63, 9, 9);
+    ctx.fillRect(cx + 2, 63, 9, 9);
+  }
+
+  // Trousers
+  ctx.fillStyle = "#3a4534";
+  if (facing === "side") {
+    ctx.fillRect(cx - 7, 50, 14, 15);
+  } else {
+    ctx.fillRect(cx - 10, 50, 8, 15);
+    ctx.fillRect(cx + 2, 50, 8, 15);
+  }
+
+  // Backpack (behind torso for side/down, visible center for up)
+  ctx.fillStyle = "#5c3d22";
+  if (facing === "up") {
+    ctx.beginPath();
+    ctx.roundRect(cx - 12, 31, 24, 21, 5);
+    ctx.fill();
+    ctx.fillStyle = "#7a5230";
+    ctx.fillRect(cx - 9, 34, 18, 6);
+  } else if (facing === "side") {
+    ctx.beginPath();
+    ctx.roundRect(cx - 16, 32, 11, 18, 4);
+    ctx.fill();
+  } else {
+    ctx.fillRect(cx - 14, 33, 6, 15);
+    ctx.fillRect(cx + 8, 33, 6, 15);
+  }
+
+  // Ranger jacket / torso
+  ctx.fillStyle = "#c95f24";
+  ctx.beginPath();
+  ctx.roundRect(cx - 12, 31, 24, 22, 6);
+  ctx.fill();
+
+  // Jacket reflective safety stripe
+  ctx.fillStyle = "#f2c14e";
+  ctx.fillRect(cx - 11, 41, 22, 3);
+
+  // Head
+  ctx.fillStyle = "#e0b38d";
+  ctx.beginPath();
+  ctx.arc(cx, 23, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes / facial detail
+  if (facing === "down") {
+    ctx.fillStyle = "#1d1a16";
+    ctx.fillRect(cx - 4, 22, 2.5, 3);
+    ctx.fillRect(cx + 2, 22, 2.5, 3);
+  } else if (facing === "side") {
+    ctx.fillStyle = "#1d1a16";
+    ctx.fillRect(cx + 4, 22, 2.5, 3);
+  }
+
+  // Wide-brim ranger hat
+  ctx.fillStyle = "#4d3824";
+  ctx.beginPath();
+  ctx.ellipse(cx, 17, 17, 4.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#61472e";
+  ctx.beginPath();
+  ctx.roundRect(cx - 9, 8, 18, 10, 4);
+  ctx.fill();
+
+  // Hat band
+  ctx.fillStyle = "#f2c14e";
+  ctx.fillRect(cx - 9, 14, 18, 2.5);
+
+  return canvas;
+}

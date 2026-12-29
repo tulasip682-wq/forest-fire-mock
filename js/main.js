@@ -5,6 +5,7 @@ import {
   createEmberSprite,
   createGrassTuftSprite,
   createPineTreeSprite,
+  createRangerSprite,
   createRockSprite,
 } from "./engine/assets.js";
 import { GameLoop } from "./engine/gameLoop.js";
@@ -117,6 +118,9 @@ async function bootstrap() {
         bush: () => createBushSprite(),
         rock: () => createRockSprite(),
         grassTuft: () => createGrassTuftSprite(),
+        rangerDown: () => createRangerSprite("down"),
+        rangerUp: () => createRangerSprite("up"),
+        rangerSide: () => createRangerSprite("side"),
         ember: () => createEmberSprite(),
       },
       // Add external images/audio here in later phases:
