@@ -83,9 +83,11 @@ export class InitialScene {
       this.player.update(dt, input, this.environment, this.fireSystem, this.hazards);
       this.fireSystem.update(dt);
       this.fireSystem.updateVegetation(dt, this.environment.props);
-      this.scoreSystem.update(dt, this.player);
+      this.scoreSystem.update(dt, this.player, this.hazards);
       const heatOverwhelmed = this.hazards.update(dt, this.player, this.fireSystem);
-      const isProtected = this.evacuation.isProtected(this.player.x, this.player.y);
+      const isProtected =
+        this.evacuation.isProtected(this.player.x, this.player.y) ||
+        this.scoreSystem.hasActiveShelter();
       const healthDepleted = this.player.updateSurvival(dt, this.hazards, isProtected);
       this.evacuation.update(this.fireSystem, this.hazards);
 
@@ -155,6 +157,25 @@ export class InitialScene {
 
     if (showPlayer && !playerDrawn) {
       this.player.render(ctx, elapsed);
+    }
+
+    // Active temporary fire-resistant shelter bubble around the ranger
+    if (showPlayer && this.scoreSystem.hasActiveShelter()) {
+      ctx.save();
+      const pulse = 1 + Math.sin(elapsed * 7) * 0.06;
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.85)";
+      ctx.fillStyle = "rgba(255, 209, 102, 0.14)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y - 20, 34 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffe69e";
+      ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(`SHELTER ${this.scoreSystem.shelterTimer.toFixed(1)}s`, this.player.x, this.player.y - 58);
+      ctx.restore();
     }
 
     // 4. Active spreading wildfire flames, smoke plumes, falling branches & barriers
