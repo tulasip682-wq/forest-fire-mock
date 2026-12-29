@@ -3,6 +3,7 @@ import { Player } from "../entities/player.js";
 import { EvacuationSystem } from "../systems/evacuationSystem.js";
 import { FireSystem } from "../systems/fireSystem.js";
 import { HazardSystem } from "../systems/hazardSystem.js";
+import { ScoreSystem } from "../systems/scoreSystem.js";
 import { ForestEnvironment } from "../world/forestEnvironment.js";
 
 /**
@@ -24,17 +25,21 @@ export class InitialScene {
     // Playable Forest Ranger spawned in the central clearing safe zone
     this.player = new Player(assets, CONFIG.WIDTH * 0.5, 490);
 
-    // Level & countdown timer (Level 2 enforces a 60s evacuation limit)
+    // Level & countdown timer (Level 2: 60s, Level 3: 75s, Level 4: 48s)
+    this.scoreSystem = new ScoreSystem();
     this.level = 1;
+    this.timeLimit = null;
     this.timeRemaining = null;
   }
 
   loadLevel(level = 1) {
     this.level = level;
-    this.timeRemaining = level === 4 ? 48 : level === 3 ? 75 : level === 2 ? 60 : null;
+    this.timeLimit = level === 4 ? 48 : level === 3 ? 75 : level === 2 ? 60 : null;
+    this.timeRemaining = this.timeLimit;
     this.evacuation.configureLevel(level);
     this.fireSystem.reset(level);
     this.hazards.reset(level);
+    this.scoreSystem.reset(level);
     this.environment.resetVegetation();
     this.player.spawn(CONFIG.WIDTH * 0.5, 490);
     if (level === 4) {
@@ -78,6 +83,7 @@ export class InitialScene {
       this.player.update(dt, input, this.environment, this.fireSystem, this.hazards);
       this.fireSystem.update(dt);
       this.fireSystem.updateVegetation(dt, this.environment.props);
+      this.scoreSystem.update(dt, this.player);
       const heatOverwhelmed = this.hazards.update(dt, this.player, this.fireSystem);
       const isProtected = this.evacuation.isProtected(this.player.x, this.player.y);
       const healthDepleted = this.player.updateSurvival(dt, this.hazards, isProtected);
@@ -86,14 +92,32 @@ export class InitialScene {
       if (this.timeRemaining !== null) {
         this.timeRemaining = Math.max(0, this.timeRemaining - dt);
         if (this.timeRemaining <= 0) {
+          this.scoreSystem.calculateFinalScore({
+            survived: false,
+            health: this.player.health,
+            timeRemaining: 0,
+            totalTimeLimit: this.timeLimit,
+          });
           return GAME_STATES.GAME_OVER;
         }
       }
 
       if (heatOverwhelmed || healthDepleted) {
+        this.scoreSystem.calculateFinalScore({
+          survived: false,
+          health: this.player.health,
+          timeRemaining: this.timeRemaining,
+          totalTimeLimit: this.timeLimit,
+        });
         return GAME_STATES.GAME_OVER;
       }
       if (this.evacuation.hasReachedExit(this.player.x, this.player.y, this.player.radius)) {
+        this.scoreSystem.calculateFinalScore({
+          survived: true,
+          health: this.player.health,
+          timeRemaining: this.timeRemaining,
+          totalTimeLimit: this.timeLimit,
+        });
         return GAME_STATES.VICTORY;
       }
     }
@@ -113,6 +137,9 @@ export class InitialScene {
     }
     this.fireSystem.renderScorchMarks(ctx);
     this.evacuation.render(ctx, elapsed);
+    if (showPlayer) {
+      this.scoreSystem.renderItems(ctx, elapsed);
+    }
 
     // 3. Depth-sorted forest props (trees, bushes, rocks) + Forest Ranger
     const sortedProps = this.environment.getSortedProps();
