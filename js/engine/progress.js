@@ -19,6 +19,7 @@ export class ProgressManager {
     return {
       unlockedUpTo: 1,
       completed: [],
+      bestScores: {},
     };
   }
 
@@ -35,7 +36,11 @@ export class ProgressManager {
       const completed = Array.isArray(parsed.completed)
         ? [...new Set(parsed.completed.map(Number).filter((n) => n >= 1 && n <= this.totalLevels))]
         : [];
-      return { unlockedUpTo, completed };
+      const bestScores =
+        parsed.bestScores && typeof parsed.bestScores === "object"
+          ? parsed.bestScores
+          : {};
+      return { unlockedUpTo, completed, bestScores };
     } catch {
       return this._defaultData();
     }
@@ -66,12 +71,29 @@ export class ProgressManager {
     return [...this.data.completed].sort((a, b) => a - b);
   }
 
-  completeLevel(level) {
+  getTotalBestScore() {
+    return Object.values(this.data.bestScores || {}).reduce(
+      (sum, val) => sum + (Number(val) || 0),
+      0
+    );
+  }
+
+  allLevelsCompleted() {
+    return this.data.completed.length >= this.totalLevels;
+  }
+
+  completeLevel(level, score = 0) {
     if (level < 1 || level > this.totalLevels) return false;
     let changed = false;
 
     if (!this.data.completed.includes(level)) {
       this.data.completed.push(level);
+      changed = true;
+    }
+
+    const prevBest = Number(this.data.bestScores[level] || 0);
+    if (score > prevBest) {
+      this.data.bestScores[level] = score;
       changed = true;
     }
 

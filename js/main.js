@@ -27,6 +27,7 @@ const screens = {
   [GAME_STATES.PAUSED]: document.getElementById("pause-screen"),
   [GAME_STATES.GAME_OVER]: document.getElementById("gameover-screen"),
   [GAME_STATES.VICTORY]: document.getElementById("victory-screen"),
+  [GAME_STATES.CAMPAIGN_COMPLETE]: document.getElementById("campaign-screen"),
 };
 
 const loadingBar = document.getElementById("loading-bar");
