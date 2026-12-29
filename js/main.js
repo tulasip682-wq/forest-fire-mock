@@ -72,6 +72,7 @@ syncLevelButtons();
 
 const gameoverScoreEl = document.getElementById("gameover-score");
 const victoryScoreEl = document.getElementById("victory-score");
+const campaignScoreEl = document.getElementById("campaign-score");
 
 function formatScoreSummary(report) {
   if (!report) return "";
@@ -82,8 +83,15 @@ function formatScoreSummary(report) {
 // Sync DOM screens & HUD with game state
 stateManager.onChange((nextState) => {
   if (nextState === GAME_STATES.VICTORY) {
-    progress.completeLevel(scene.level);
+    const levelScore = scene.scoreSystem.lastReport?.total || 0;
+    progress.completeLevel(scene.level, levelScore);
     syncLevelButtons();
+    if (scene.level === 4 && progress.allLevelsCompleted()) {
+      campaignScoreEl.textContent =
+        `${formatScoreSummary(scene.scoreSystem.lastReport)} • Campaign Best Total: ${progress.getTotalBestScore()} pts`;
+      stateManager.setState(GAME_STATES.CAMPAIGN_COMPLETE);
+      return;
+    }
     victoryScoreEl.textContent = formatScoreSummary(scene.scoreSystem.lastReport);
   } else if (nextState === GAME_STATES.GAME_OVER) {
     gameoverScoreEl.textContent = formatScoreSummary(scene.scoreSystem.lastReport);
@@ -144,6 +152,15 @@ document.getElementById("btn-victory-restart").addEventListener("click", () => {
 });
 
 document.getElementById("btn-victory-menu").addEventListener("click", () => {
+  stateManager.setState(GAME_STATES.MENU);
+});
+
+document.getElementById("btn-campaign-replay").addEventListener("click", () => {
+  scene.loadLevel(1);
+  stateManager.setState(GAME_STATES.PLAYING);
+});
+
+document.getElementById("btn-campaign-menu").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.MENU);
 });
 
