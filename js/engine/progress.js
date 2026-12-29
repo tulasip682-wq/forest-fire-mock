@@ -1,0 +1,92 @@
+const STORAGE_KEY = "emberwatch_progress_v1";
+const TOTAL_LEVELS = 4;
+
+/**
+ * Persists sequential level unlocking and completion progress in localStorage.
+ */
+export class ProgressManager {
+  constructor(storage = null) {
+    this.storage =
+      storage ??
+      (typeof window !== "undefined" && window.localStorage
+        ? window.localStorage
+        : null);
+    this.totalLevels = TOTAL_LEVELS;
+    this.data = this._load();
+  }
+
+  _defaultData() {
+    return {
+      unlockedUpTo: 1,
+      completed: [],
+    };
+  }
+
+  _load() {
+    if (!this.storage) return this._defaultData();
+    try {
+      const raw = this.storage.getItem(STORAGE_KEY);
+      if (!raw) return this._defaultData();
+      const parsed = JSON.parse(raw);
+      const unlockedUpTo = Math.max(
+        1,
+        Math.min(this.totalLevels, Number(parsed.unlockedUpTo) || 1)
+      );
+      const completed = Array.isArray(parsed.completed)
+        ? [...new Set(parsed.completed.map(Number).filter((n) => n >= 1 && n <= this.totalLevels))]
+        : [];
+      return { unlockedUpTo, completed };
+    } catch {
+      return this._defaultData();
+    }
+  }
+
+  _save() {
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+    } catch {
+      // Ignore storage quota or privacy mode errors
+    }
+  }
+
+  isUnlocked(level) {
+    return level >= 1 && level <= this.data.unlockedUpTo;
+  }
+
+  isCompleted(level) {
+    return this.data.completed.includes(level);
+  }
+
+  getUnlockedUpTo() {
+    return this.data.unlockedUpTo;
+  }
+
+  getCompletedLevels() {
+    return [...this.data.completed].sort((a, b) => a - b);
+  }
+
+  completeLevel(level) {
+    if (level < 1 || level > this.totalLevels) return false;
+    let changed = false;
+
+    if (!this.data.completed.includes(level)) {
+      this.data.completed.push(level);
+      changed = true;
+    }
+
+    const nextUnlock = Math.min(this.totalLevels, level + 1);
+    if (nextUnlock > this.data.unlockedUpTo) {
+      this.data.unlockedUpTo = nextUnlock;
+      changed = true;
+    }
+
+    if (changed) this._save();
+    return changed;
+  }
+
+  reset() {
+    this.data = this._defaultData();
+    this._save();
+  }
+}
