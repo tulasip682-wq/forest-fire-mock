@@ -31,7 +31,54 @@ export class EvacuationSystem {
   }
 
   configureLevel(level = 1) {
-    if (level === 2) {
+    this.level = level;
+    if (level === 3) {
+      // Level 3: shifting exit & three dynamic changing pathways
+      this.exit = {
+        x: 92,
+        y: 458,
+        radius: 40,
+        label: "EVAC EXIT",
+      };
+      this.routes = [
+        {
+          id: "north",
+          name: "Ridge Run",
+          points: [
+            { x: 640, y: 490 },
+            { x: 540, y: 315 },
+            { x: 350, y: 310 },
+            { x: 180, y: 345 },
+            { x: 92, y: 458 },
+          ],
+          blocked: false,
+        },
+        {
+          id: "mid",
+          name: "Center Gauntlet",
+          points: [
+            { x: 640, y: 490 },
+            { x: 465, y: 465 },
+            { x: 300, y: 470 },
+            { x: 185, y: 460 },
+            { x: 92, y: 458 },
+          ],
+          blocked: false,
+        },
+        {
+          id: "south",
+          name: "Creek Bypass",
+          points: [
+            { x: 640, y: 490 },
+            { x: 505, y: 615 },
+            { x: 345, y: 535 },
+            { x: 205, y: 595 },
+            { x: 92, y: 458 },
+          ],
+          blocked: false,
+        },
+      ];
+    } else if (level === 2) {
       // More complicated zig-zag evacuation routes for Level 2
       this.exit = {
         x: 96,
@@ -122,13 +169,17 @@ export class EvacuationSystem {
   }
 
   /**
-   * Dynamically evaluates whether each safe route is clear or blocked by wildfire.
+   * Dynamically evaluates whether each safe route is clear or blocked by wildfire or barriers.
    */
-  update(fireSystem) {
+  update(fireSystem, hazardSystem = null) {
     for (const route of this.routes) {
       let blocked = false;
       for (const pt of route.points) {
         if (fireSystem.getHeatAt(pt.x, pt.y) > 0.2) {
+          blocked = true;
+          break;
+        }
+        if (hazardSystem && hazardSystem.isBlockedByBarrier(pt.x, pt.y, 12)) {
           blocked = true;
           break;
         }

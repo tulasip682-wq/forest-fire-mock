@@ -36,8 +36,14 @@ export class FireSystem {
 
   reset(level = 1) {
     this.level = level;
-    this.spreadInterval = level === 2 ? 1.65 : 2.6;
-    this.wind = level === 2 ? { x: -0.68, y: 0.14 } : { x: -0.4, y: 0.08 };
+    this.spreadInterval = level === 3 ? 1.35 : level === 2 ? 1.65 : 2.6;
+    this.wind =
+      level === 3
+        ? { x: -0.5, y: 0.4 }
+        : level === 2
+        ? { x: -0.68, y: 0.14 }
+        : { x: -0.4, y: 0.08 };
+    this.windShiftTimer = 0;
 
     this.cells = [];
     for (let r = 0; r < this.rows; r += 1) {
@@ -61,7 +67,14 @@ export class FireSystem {
     this.scorchedCount = 0;
     this.burningTreesCount = 0;
 
-    if (level === 2) {
+    if (level === 3) {
+      // Level 3: unpredictable multi-flank ignition
+      this.igniteCell(Math.floor(this.rows * 0.18), this.cols - 3, 1.0);
+      this.igniteCell(Math.floor(this.rows * 0.72), this.cols - 2, 0.95);
+      this.igniteCell(1, Math.floor(this.cols * 0.48), 0.9);
+      this.igniteCell(this.rows - 2, Math.floor(this.cols * 0.42), 0.9);
+      this.igniteCell(Math.floor(this.rows * 0.45), Math.floor(this.cols * 0.72), 0.85);
+    } else if (level === 2) {
       // Level 2: multiple wildfire sources closing in from several directions
       this.igniteCell(Math.floor(this.rows * 0.2), this.cols - 2, 1.0);
       this.igniteCell(Math.floor(this.rows * 0.65), this.cols - 2, 0.95);
@@ -135,6 +148,23 @@ export class FireSystem {
 
     this.activeCount = active;
     this.scorchedCount = scorched;
+
+    // Level 3: unpredictably shift wind direction & occasionally spark a distant spot fire
+    if (this.level === 3) {
+      this.windShiftTimer = (this.windShiftTimer || 0) + dt;
+      if (this.windShiftTimer >= 4.5) {
+        this.windShiftTimer = 0;
+        const angle = Math.random() * Math.PI * 2;
+        this.wind = {
+          x: Math.cos(angle) * 0.85,
+          y: Math.sin(angle) * 0.65,
+        };
+        // Random spot-fire jump
+        const rr = Math.floor(Math.random() * this.rows);
+        const rc = Math.floor(this.cols * 0.25 + Math.random() * this.cols * 0.7);
+        this.igniteCell(rr, rc, 0.65);
+      }
+    }
 
     // Spread wildfire to neighbors on interval
     this.spreadTimer += dt;

@@ -64,6 +64,16 @@ document.getElementById("btn-level2").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.PLAYING);
 });
 
+document.getElementById("btn-level3").addEventListener("click", () => {
+  scene.loadLevel(3);
+  stateManager.setState(GAME_STATES.PLAYING);
+});
+
+document.getElementById("btn-level4").addEventListener("click", () => {
+  scene.loadLevel(4);
+  stateManager.setState(GAME_STATES.PLAYING);
+});
+
 document.getElementById("btn-resume").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.PLAYING);
 });
@@ -82,7 +92,7 @@ document.getElementById("btn-gameover-menu").addEventListener("click", () => {
 });
 
 document.getElementById("btn-next-level").addEventListener("click", () => {
-  const next = scene.level === 1 ? 2 : 1;
+  const next = scene.level < 4 ? scene.level + 1 : 1;
   scene.loadLevel(next);
   stateManager.setState(GAME_STATES.PLAYING);
 });

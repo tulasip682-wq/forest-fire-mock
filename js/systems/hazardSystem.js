@@ -27,9 +27,18 @@ export class HazardSystem {
   }
 
   reset(level = 1) {
-    this.branchInterval = level === 2 ? 3.6 : 6.5;
+    this.level = level;
+    this.branchInterval = level === 3 ? 2.4 : level === 2 ? 3.6 : 6.5;
     this.smokeClouds =
-      level === 2
+      level === 3
+        ? [
+            this._createSmokeCloud(1100, 310, 110),
+            this._createSmokeCloud(920, 500, 120),
+            this._createSmokeCloud(740, 360, 100),
+            this._createSmokeCloud(560, 590, 96),
+            this._createSmokeCloud(410, 330, 88),
+          ]
+        : level === 2
         ? [
             this._createSmokeCloud(1090, 320, 105),
             this._createSmokeCloud(960, 520, 118),
@@ -42,10 +51,19 @@ export class HazardSystem {
           ];
     this.fallingBranches = [];
     this.barriers = [];
-    this.branchSpawnTimer = level === 2 ? 1.2 : 1.8;
+    this.branchSpawnTimer = level === 3 ? 0.9 : level === 2 ? 1.2 : 1.8;
     this.playerHeat = 0;
     this.heatExposure = 0;
     this.inSmoke = false;
+
+    // Level 3: shifting boulder/log obstacles that slide across forest lanes
+    this.shiftingObstacles =
+      level === 3
+        ? [
+            { x: 480, y: 340, minY: 280, maxY: 455, vy: 58, radius: 22, label: "SHIFTING LOG" },
+            { x: 300, y: 510, minY: 365, maxY: 615, vy: -52, radius: 22, label: "ROLLING ROCK" },
+          ]
+        : [];
   }
 
   _createSmokeCloud(x, y, radius) {
@@ -61,11 +79,16 @@ export class HazardSystem {
   }
 
   /**
-   * Returns true if (x, y) is blocked by a temporary fire barrier.
+   * Returns true if (x, y) is blocked by a temporary fire barrier or shifting obstacle.
    */
   isBlockedByBarrier(x, y, radius = 14) {
     for (const b of this.barriers) {
       if (Math.hypot(x - b.x, y - b.y) < b.radius + radius) {
+        return true;
+      }
+    }
+    for (const obs of this.shiftingObstacles || []) {
+      if (Math.hypot(x - obs.x, y - obs.y) < obs.radius + radius) {
         return true;
       }
     }
@@ -119,12 +142,20 @@ export class HazardSystem {
       }
     }
 
-    // 4. Update temporary fire barriers
+    // 4. Update temporary fire barriers & Level 3 shifting obstacles
     for (let i = this.barriers.length - 1; i >= 0; i -= 1) {
       const b = this.barriers[i];
       b.life += dt;
       if (b.life >= b.maxLife) {
         this.barriers.splice(i, 1);
+      }
+    }
+
+    for (const obs of this.shiftingObstacles || []) {
+      obs.y += obs.vy * dt;
+      if (obs.y <= obs.minY || obs.y >= obs.maxY) {
+        obs.y = Math.max(obs.minY, Math.min(obs.maxY, obs.y));
+        obs.vy *= -1;
       }
     }
 
@@ -262,7 +293,30 @@ export class HazardSystem {
       ctx.fill();
     }
 
-    // 3. Spreading smoke clouds
+    // 3. Level 3 shifting obstacles (rolling rocks / sliding fallen logs)
+    for (const obs of this.shiftingObstacles || []) {
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(obs.x, obs.y + obs.radius * 0.65, obs.radius * 1.1, obs.radius * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#534234";
+      ctx.strokeStyle = "#d99b4e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255, 224, 160, 0.85)";
+      ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("SHIFTING", obs.x, obs.y + 3);
+      ctx.restore();
+    }
+
+    // 4. Spreading smoke clouds
     for (const cloud of this.smokeClouds) {
       const grad = ctx.createRadialGradient(
         cloud.x,

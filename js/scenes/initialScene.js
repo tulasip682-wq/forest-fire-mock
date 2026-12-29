@@ -31,7 +31,7 @@ export class InitialScene {
 
   loadLevel(level = 1) {
     this.level = level;
-    this.timeRemaining = level === 2 ? 60 : null;
+    this.timeRemaining = level === 3 ? 75 : level === 2 ? 60 : null;
     this.evacuation.configureLevel(level);
     this.fireSystem.reset(level);
     this.hazards.reset(level);
@@ -77,7 +77,7 @@ export class InitialScene {
       const heatOverwhelmed = this.hazards.update(dt, this.player, this.fireSystem);
       const isProtected = this.evacuation.isProtected(this.player.x, this.player.y);
       const healthDepleted = this.player.updateSurvival(dt, this.hazards, isProtected);
-      this.evacuation.update(this.fireSystem);
+      this.evacuation.update(this.fireSystem, this.hazards);
 
       if (this.timeRemaining !== null) {
         this.timeRemaining = Math.max(0, this.timeRemaining - dt);
@@ -294,9 +294,13 @@ export class InitialScene {
       ctx.restore();
     }
 
-    // Bottom-center Level 1 objective / tutorial prompt
+    // Bottom-center objective / tutorial prompt
     const prompt =
-      !this.player.isMoving && Math.hypot(this.player.x - 640, this.player.y - 490) < 12
+      this.level === 3
+        ? "LEVEL 3: Adapt to shifting obstacles, falling trees & changing wind!"
+        : this.level === 2
+        ? "LEVEL 2: Multiple fires closing in — reach EVAC EXIT before time runs out!"
+        : !this.player.isMoving && Math.hypot(this.player.x - 640, this.player.y - 490) < 12
         ? "LEVEL 1: Move with WASD / Arrows  •  Hold Shift to Sprint"
         : "Follow the green safe path to EVAC EXIT  •  Avoid red heat & smoke";
 
